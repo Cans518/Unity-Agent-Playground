@@ -5,56 +5,46 @@ namespace X02Competition.Robot
 {
     /// <summary>
     /// 头部表情屏控制器：在机器人头部运行时生成一块"屏幕"（Quad + 程序化贴图），
-    /// 按表情名绘制像素风眼睛/嘴巴；TTS 播放时嘴巴随音频能量张合（口型）。
+    /// 按表情名绘制平滑眼睛/嘴巴；TTS 播放时嘴巴随音频能量张合（口型）。
     /// 零美术资产依赖。
     /// </summary>
     public class EmotionController : MonoBehaviour
     {
         [Header("屏幕（头部局部偏移/朝向，方向反了就调这里）")]
-        public Vector3 ScreenLocalPosition = new Vector3(0f, 0.02f, 0.12f);
+        public Vector3 ScreenLocalPosition = new Vector3(0f, 0.006f, 0.078f);
         public Vector3 ScreenLocalEuler = new Vector3(0f, 180f, 180f);
-        public Vector2 ScreenSize = new Vector2(0.16f, 0.10f);
+        public Vector2 ScreenSize = new Vector2(0.118f, 0.074f);
 
         [Header("配色")]
-        public Color Background = new Color(0.02f, 0.02f, 0.05f, 0.95f);
-        public Color Foreground = new Color(0.25f, 0.95f, 1.00f);
+        public Color Background = new Color(0.012f, 0.017f, 0.022f, 1f);
+        public Color Foreground = new Color(0.36f, 0.86f, 0.90f);
 
         [Tooltip("日志开关")]
         public bool Verbose = true;
 
-        public const int W = 64;
-        public const int H = 40;
+        const int FaceWidth = 64, FaceHeight = 40, PixelScale = 4;
+        public const int W = FaceWidth * PixelScale;
+        public const int H = FaceHeight * PixelScale;
 
         Transform _head;
         GameObject _screen;
         Texture2D _tex;
+        Mesh _mesh;
+        Material _material;
+        readonly Color32[] _pixels = new Color32[W * H];
 
         string _emotion = "neutral";
         float _holdUntil;          // 定时回 neutral
         float _mouthLevel;         // 0~1（TTS 能量驱动）
         float _mouthSmooth;
         float _lastRedraw;
+        float _lastMouthInput = float.NegativeInfinity;
+        float _blink;
         bool _dirty = true;
 
         static readonly HashSet<string> KnownEmotions = new HashSet<string>
         {
             "neutral", "happy", "sad", "surprised", "angry", "love",
-        };
-        static readonly string[] HeartRows =
-        {
-            "   ###     ###   ",
-            "  #####   #####  ",
-            " ####### ####### ",
-            "#################",
-            "#################",
-            " ############### ",
-            "  #############  ",
-            "   ###########   ",
-            "    #########    ",
-            "     #######     ",
-            "      #####      ",
-            "       ###       ",
-            "        #        ",
         };
 
         /// <summary>是否正在显示非 neutral 表情（含说话口型）。</summary>
@@ -111,26 +101,12 @@ namespace X02Competition.Robot
                 ScreenSize.y / Mathf.Max(Mathf.Abs(s.y), 1e-4f),
                 1f / Mathf.Max(Mathf.Abs(s.z), 1e-4f));
 
-            var mesh = new Mesh
-            {
-                vertices = new[]
-                {
-                    new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, -0.5f, 0f),
-                    new Vector3(-0.5f,  0.5f, 0f), new Vector3(0.5f,  0.5f, 0f),
-                },
-                triangles = new[] { 0, 2, 1, 2, 3, 1 },
-                uv = new[]
-                {
-                    new Vector2(0f, 0f), new Vector2(1f, 0f),
-                    new Vector2(0f, 1f), new Vector2(1f, 1f),
-                },
-            };
-            mesh.RecalculateNormals();
-            _screen.AddComponent<MeshFilter>().sharedMesh = mesh;
+            _mesh = EmotionScreenSurface.Create(_head, _screen.transform, ScreenSize);
+            _screen.AddComponent<MeshFilter>().sharedMesh = _mesh;
 
             _tex = new Texture2D(W, H, TextureFormat.RGBA32, false)
             {
-                filterMode = FilterMode.Point,
+                filterMode = FilterMode.Bilinear,
             };
             _tex.wrapMode = TextureWrapMode.Clamp;
 
@@ -141,11 +117,14 @@ namespace X02Competition.Robot
                 ? Shader.Find("Universal Render Pipeline/Unlit")
                 : Shader.Find("Unlit/Texture");
             if (shader == null) shader = Shader.Find("Sprites/Default");
-            var mat = new Material(shader)
+            _material = new Material(shader)
             {
                 mainTexture = _tex,
             };
-            _screen.AddComponent<MeshRenderer>().material = mat;
+            var renderer = _screen.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = _material;
+            renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
             if (Verbose)
                 Debug.Log("[Emotion] 管线=" + (srp != null ? srp.name : "Built-in") +
                     " shader=" + shader.name);
@@ -168,7 +147,11 @@ namespace X02Competition.Robot
         }
 
         /// <summary>TTS 口型能量驱动（0~1）。0 持续一小段时间后自动闭嘴。</summary>
-        public void SetMouthLevel(float level) => _mouthLevel = Mathf.Clamp01(level);
+        public void SetMouthLevel(float level)
+        {
+            _mouthLevel = Mathf.Clamp01(level);
+            _lastMouthInput = Time.time;
+        }
 
         void Update()
         {
@@ -178,14 +161,19 @@ namespace X02Competition.Robot
                 _dirty = true;
             }
 
-            var target = _mouthLevel;
-            _mouthLevel = 0f; // 每帧能量需重喂（TtsStreamPlayer 驱动）
+            var target = Time.time - _lastMouthInput <= 0.08f ? _mouthLevel : 0f;
             var previousMouth = _mouthSmooth;
-            _mouthSmooth = Mathf.MoveTowards(_mouthSmooth, target, Time.deltaTime * 10f);
+            _mouthSmooth = Mathf.Lerp(_mouthSmooth, target,
+                1f - Mathf.Exp(-Time.deltaTime * (target > _mouthSmooth ? 18f : 10f)));
+            if (target == 0f && _mouthSmooth < 0.005f) _mouthSmooth = 0f;
             if (!Mathf.Approximately(previousMouth, _mouthSmooth)) _dirty = true;
+            float blinkTime = Time.time % 4.6f;
+            float blink = _emotion == "neutral" && blinkTime > 4.42f
+                ? Mathf.Sin((blinkTime - 4.42f) / 0.18f * Mathf.PI) : 0f;
+            if (!Mathf.Approximately(_blink, blink)) { _blink = blink; _dirty = true; }
 
             // 限频重绘（口型变化才画）
-            if ((Time.time - _lastRedraw) > 0.08f &&
+            if ((Time.time - _lastRedraw) > 0.033f &&
                 (_dirty || _mouthSmooth > 0.02f || IsShowing))
             {
                 Redraw();
@@ -199,7 +187,7 @@ namespace X02Competition.Robot
             _lastRedraw = Time.time;
             _dirty = false;
 
-            var px = new Color32[W * H];
+            var px = _pixels;
             Fill(px, Background);
 
             bool speaking = _mouthSmooth > 0.05f;
@@ -233,11 +221,11 @@ namespace X02Competition.Robot
                     break;
                 case "love":
                     Heart(px, 16, 26);
-                    Heart(px, W - 17, 26);
+                    Heart(px, FaceWidth - 17, 26);
                     Mouth(px, curve: +1f, open: speaking ? _mouthSmooth : 0f);
                     break;
                 default: // neutral
-                    Eyes(px, squint: 0f, tilt: 0);
+                    Eyes(px, squint: _blink, tilt: 0);
                     Mouth(px, curve: 0f, open: speaking ? _mouthSmooth : 0f);
                     break;
             }
@@ -259,12 +247,12 @@ namespace X02Competition.Robot
             var eyeH = Mathf.RoundToInt((big ? 12 : 11) * (1f - squint * 0.8f));
             var cy = 24;
             DrawOval(px, 14, cy + (tilt != 0 ? tilt * 2 : 0), eyeW, eyeH);
-            DrawOval(px, W - 15, cy, eyeW, eyeH);
+            DrawOval(px, FaceWidth - 15, cy, eyeW, eyeH);
         }
 
         void Mouth(Color32[] px, float curve, float open, bool round = false)
         {
-            var cx = W / 2;
+            var cx = FaceWidth / 2;
             var cy = 10;
             if (round)
             {
@@ -274,73 +262,101 @@ namespace X02Competition.Robot
                 return;
             }
             // 弧线嘴：curve +1 上弯（笑）/ -1 下弯
-            var openH = Mathf.RoundToInt(open * (curve > 0f ? 4 : 6));
+            var openH = open * (curve > 0f ? 4 : 6);
             var halfW = 12;
-            for (int dx = -halfW; dx <= halfW; dx++)
+            for (int dx = -halfW; dx < halfW; dx++)
             {
                 var t = dx / (float)halfW;
                 var bend = -curve * 4f * (1f - t * t); // smiling center below corners
-                var y = cy + bend;
-                var th = 2 + openH;
-                for (int dy = 0; dy < th; dy++)
-                    SetPx(px, cx + dx, Mathf.RoundToInt(y - dy));
+                float next = (dx + 1f) / halfW;
+                Stroke(px, new Vector2(cx + dx, cy + bend - openH * 0.5f),
+                    new Vector2(cx + dx + 1, cy - curve * 4f * (1f - next * next) - openH * 0.5f),
+                    0.8f + openH * 0.5f);
             }
         }
 
         void ThickLine(Color32[] px, int x0, int y0, int x1, int y1)
         {
-            for (int dy = -1; dy <= 1; dy++)
-                Line(px, x0, y0 + dy, x1, y1 + dy);
+            Stroke(px, new Vector2(x0, y0), new Vector2(x1, y1), 1.1f);
         }
 
         void Arch(Color32[] px, int cx, int cy, int radius, int height)
         {
-            for (int dx = -radius; dx <= radius; dx++)
+            for (int dx = -radius; dx < radius; dx++)
             {
                 float t = dx / (float)radius;
-                int y = cy + Mathf.RoundToInt(height * (1f - t * t));
-                for (int dy = -1; dy <= 1; dy++) SetPx(px, cx + dx, y + dy);
+                float next = (dx + 1f) / radius;
+                Stroke(px, new Vector2(cx + dx, cy + height * (1f - t * t)),
+                    new Vector2(cx + dx + 1, cy + height * (1f - next * next)), 1f);
             }
         }
 
         void DrawOval(Color32[] px, int cx, int cy, int w, int h, Color? color = null)
         {
             if (w <= 0 || h <= 0) return;
-            var fg = (Color32)(color ?? Foreground);
-            for (int x = -w / 2; x <= w / 2; x++)
-                for (int y = -h / 2; y <= h / 2; y++)
+            for (int x = (cx - w / 2 - 1) * PixelScale; x <= (cx + w / 2 + 1) * PixelScale; x++)
+                for (int y = (cy - h / 2 - 1) * PixelScale; y <= (cy + h / 2 + 1) * PixelScale; y++)
                 {
-                    if ((x * x * 4) / (float)(w * w) + (y * y * 4) / (float)(h * h) <= 1f)
-                        SetPx(px, cx + x, cy + y, fg);
+                    float dx = (x + 0.5f) / PixelScale - cx, dy = (y + 0.5f) / PixelScale - cy;
+                    float distance = (Mathf.Sqrt(dx * dx * 4f / (w * w) + dy * dy * 4f / (h * h)) - 1f) *
+                                     Mathf.Min(w, h) * 0.5f;
+                    BlendPixel(px, x, y, color ?? Foreground, Mathf.Clamp01(0.5f - distance * PixelScale));
                 }
         }
 
-        /// <summary>Pixel heart with a deep notch and a tapered point.</summary>
+        /// <summary>Smooth heart silhouette in the same logical face coordinates.</summary>
         void Heart(Color32[] px, int cx, int cy)
         {
-            for (int row = 0; row < HeartRows.Length; row++)
-                for (int column = 0; column < HeartRows[row].Length; column++)
-                    if (HeartRows[row][column] == '#')
-                        SetPx(px, cx + column - 8, cy + 6 - row);
+            for (int x = (cx - 9) * PixelScale; x <= (cx + 9) * PixelScale; x++)
+                for (int y = (cy - 7) * PixelScale; y <= (cy + 8) * PixelScale; y++)
+                {
+                    float dx = ((x + 0.5f) / PixelScale - cx) / 7f;
+                    float dy = ((y + 0.5f) / PixelScale - cy) / 6f;
+                    float a = dx * dx + dy * dy - 1f;
+                    float f = a * a * a - dx * dx * dy * dy * dy;
+                    float gx = 6f * dx * a * a - 2f * dx * dy * dy * dy;
+                    float gy = 6f * dy * a * a - 3f * dx * dx * dy * dy;
+                    float distance = f / Mathf.Max(0.01f, Mathf.Sqrt(gx * gx + gy * gy)) * 6f;
+                    BlendPixel(px, x, y, Foreground, Mathf.Clamp01(0.5f - distance * PixelScale));
+                }
         }
 
-        /// <summary>像素线段（斜眉等）。</summary>
-        void Line(Color32[] px, int x0, int y0, int x1, int y1)
+        void Stroke(Color32[] px, Vector2 a, Vector2 b, float radius)
         {
-            var fg = (Color32)Foreground;
-            var steps = Mathf.Max(Mathf.Abs(x1 - x0), Mathf.Abs(y1 - y0));
-            for (int i = 0; i <= steps; i++)
-            {
-                var t = steps == 0 ? 0f : i / (float)steps;
-                SetPx(px, Mathf.RoundToInt(x0 + (x1 - x0) * t),
-                    Mathf.RoundToInt(y0 + (y1 - y0) * t), fg);
-            }
+            var ab = b - a;
+            for (int x = Mathf.FloorToInt((Mathf.Min(a.x, b.x) - radius - 1f) * PixelScale);
+                 x <= Mathf.CeilToInt((Mathf.Max(a.x, b.x) + radius + 1f) * PixelScale); x++)
+                for (int y = Mathf.FloorToInt((Mathf.Min(a.y, b.y) - radius - 1f) * PixelScale);
+                     y <= Mathf.CeilToInt((Mathf.Max(a.y, b.y) + radius + 1f) * PixelScale); y++)
+                {
+                    var point = new Vector2((x + 0.5f) / PixelScale, (y + 0.5f) / PixelScale);
+                    float t = Mathf.Clamp01(Vector2.Dot(point - a, ab) / Mathf.Max(0.0001f, ab.sqrMagnitude));
+                    float distance = Vector2.Distance(point, a + ab * t) - radius;
+                    BlendPixel(px, x, y, Foreground, Mathf.Clamp01(0.5f - distance * PixelScale));
+                }
         }
 
-        void SetPx(Color32[] px, int x, int y, Color32? c = null)
+        static void BlendPixel(Color32[] px, int x, int y, Color color, float coverage)
         {
-            if (x < 0 || x >= W || y < 0 || y >= H) return;
-            px[(H - 1 - y) * W + x] = c ?? (Color32)Foreground;
+            if (x < 0 || x >= W || y < 0 || y >= H || coverage <= 0f) return;
+            int index = (H - 1 - y) * W + x;
+            px[index] = Color.Lerp(px[index], color, coverage);
+        }
+
+        void OnDestroy()
+        {
+            // The display is parented to the head, not this component's object.
+            Release(_screen);
+            Release(_mesh);
+            Release(_material);
+            Release(_tex);
+        }
+
+        static void Release(Object resource)
+        {
+            if (resource == null) return;
+            if (Application.isPlaying) Destroy(resource);
+            else DestroyImmediate(resource);
         }
     }
 }

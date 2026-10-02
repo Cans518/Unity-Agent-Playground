@@ -34,7 +34,13 @@ python example/x2_agent/demo.py
 
 ## Camera views
 
-Press **C** to cycle views, or use the camera buttons in the debug panel:
+Press **F1** to open the minimal, light-themed Debug Hub: “对话” (Conversation) shows live transcripts and audio input controls; “操控” (Controls) contains camera, movement and expression buttons; “事件” (Events) shows the latest 48 events. When collapsed, the corner card contains only connection status and the panel shortcut.
+
+The scene is a senior-care lounge with light oak flooring, a window-side reading area, armrest seating, tea tables and plants. The centre remains open for robot movement. Furniture is visual scenery without collision or automatic obstacle avoidance; assets are in `Assets/SceneEnvironment/CareLounge/`.
+
+The scene uses 1 Unity unit per metre, with the 1.3-metre robot as its scale reference. Chairs are 1.00 metre tall and the sofa is 0.95 metre tall; both seat surfaces are 0.46 metre high. Tea-table surfaces are 0.44 metre high. Heights are measured from the furniture base and include cushion or tabletop thickness.
+
+Press **C** to cycle views, or use the camera buttons in the Controls tab:
 
 | Key | View | Behavior |
 |---|---|---|

@@ -34,7 +34,13 @@ python example/x2_agent/demo.py
 
 ## Points de vue
 
-Appuyez sur **C** pour changer de vue, ou utilisez les boutons du panneau :
+Appuyez sur **F1** pour ouvrir Debug Hub, au style clair et minimaliste : « 对话 » (Conversation) affiche les transcriptions et les commandes d’entrée audio ; « 操控 » (Commandes) regroupe les vues, mouvements et expressions ; « 事件 » (Événements) affiche les 48 derniers événements. Une fois replié, il conserve uniquement l’état de connexion et le bouton d’ouverture dans le coin supérieur gauche.
+
+La scène représente un salon de résidence pour personnes âgées : parquet clair, coin lecture près des fenêtres, sièges avec accoudoirs, tables à thé et plantes. Le centre reste dégagé pour le robot. Le mobilier est décoratif, sans collision ni évitement automatique ; les ressources se trouvent dans `Assets/SceneEnvironment/CareLounge/`.
+
+La scène utilise 1 unité Unity par mètre, avec le robot de 1,3 mètre comme référence. Les fauteuils mesurent 1,00 mètre et le canapé 0,95 mètre ; leur surface d’assise est à 0,46 mètre. Les plateaux des tables à thé sont à 0,44 mètre. Ces hauteurs partent de la base du mobilier et incluent l’épaisseur du coussin ou du plateau.
+
+Appuyez sur **C** pour changer de vue, ou utilisez les boutons de l’onglet Commandes :
 
 | Touche | Vue | Comportement |
 |---|---|---|

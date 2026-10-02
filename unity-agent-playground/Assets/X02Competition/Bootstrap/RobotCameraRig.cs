@@ -175,7 +175,7 @@ namespace X02Competition.Bootstrap
             var midX = (l + r) * 0.5f;
             var midY = (b + t) * 0.5f;
             var inverse = Quaternion.Inverse(rotation);
-            var required = Mathf.Max(2f, RobotBounds.size.y * (ViewIndex == 0 ? 3f : 1.8f));
+            var required = Mathf.Max(2f, RobotBounds.size.y * (ViewIndex == 0 ? 3f : 2.1f));
             // Solve all eight bounds corners against the asymmetric safe frustum.
             // This also compensates immediately for walking, turns and episode resets.
             for (var i = 0; i < 8; i++)

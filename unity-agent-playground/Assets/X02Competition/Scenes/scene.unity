@@ -20,13 +20,13 @@ RenderSettings:
   m_FogDensity: 0.01
   m_LinearFogStart: 0
   m_LinearFogEnd: 300
-  m_AmbientSkyColor: {r: 0.54, g: 0.6, b: 0.66, a: 1}
-  m_AmbientEquatorColor: {r: 0.39, g: 0.43, b: 0.47, a: 1}
-  m_AmbientGroundColor: {r: 0.22, g: 0.24, b: 0.27, a: 1}
+  m_AmbientSkyColor: {r: 0.46, g: 0.5, b: 0.51, a: 1}
+  m_AmbientEquatorColor: {r: 0.36, g: 0.35, b: 0.31, a: 1}
+  m_AmbientGroundColor: {r: 0.23, g: 0.21, b: 0.18, a: 1}
   m_AmbientIntensity: 1
   m_AmbientMode: 1
   m_SubtractiveShadowColor: {r: 0.42, g: 0.478, b: 0.627, a: 1}
-  m_SkyboxMaterial: {fileID: 10304, guid: 0000000000000000f000000000000000, type: 0}
+  m_SkyboxMaterial: {fileID: 2100000, guid: 01b626547df04bb49e3b00b1142ae49c, type: 2}
   m_HaloStrength: 0.5
   m_FlareStrength: 1
   m_FlareFadeSpeed: 3
@@ -6388,6 +6388,7 @@ MonoBehaviour:
   AppId: demo-app
   AppKey: demo-key
   AppSecret: demo-secret
+  MaxConnections: 8
   MetaProfile: {fileID: 11400000, guid: 1b545d5a17d6aa3fba336d517326727f, type: 2}
   Catalog: {fileID: 11400000, guid: 98f2fc33a9957b2c087a8b0772556f59, type: 2}
   RobotAnimator: {fileID: 0}
@@ -6405,6 +6406,7 @@ MonoBehaviour:
   Emotions: {fileID: 0}
   Loco: {fileID: 0}
   Router: {fileID: 0}
+  Cameras: {fileID: 0}
 --- !u!4 &497850828
 Transform:
   m_ObjectHideFlags: 0
@@ -7015,7 +7017,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 1
   serializedVersion: 3
-  m_Size: {x: 0.219015092, y: 0.2034112, z: 0.2838141}
+  m_Size: {x: 0.21901509, y: 0.2034112, z: 0.2838141}
   m_Center: {x: -0.025081262, y: 0.25049326, z: -0.038393613}
 --- !u!64 &505756176
 MeshCollider:
@@ -11719,6 +11721,74 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   IsBaseLink: 0
+--- !u!1001 &867681708
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 3143435069683688802, guid: 7876b8853b2232e4b92ba31833cdb89e,
+        type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3143435069683688802, guid: 7876b8853b2232e4b92ba31833cdb89e,
+        type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3143435069683688802, guid: 7876b8853b2232e4b92ba31833cdb89e,
+        type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3143435069683688802, guid: 7876b8853b2232e4b92ba31833cdb89e,
+        type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 3143435069683688802, guid: 7876b8853b2232e4b92ba31833cdb89e,
+        type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3143435069683688802, guid: 7876b8853b2232e4b92ba31833cdb89e,
+        type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3143435069683688802, guid: 7876b8853b2232e4b92ba31833cdb89e,
+        type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3143435069683688802, guid: 7876b8853b2232e4b92ba31833cdb89e,
+        type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3143435069683688802, guid: 7876b8853b2232e4b92ba31833cdb89e,
+        type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3143435069683688802, guid: 7876b8853b2232e4b92ba31833cdb89e,
+        type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 3756946714071077278, guid: 7876b8853b2232e4b92ba31833cdb89e,
+        type: 3}
+      propertyPath: m_Name
+      value: CareLounge
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 7876b8853b2232e4b92ba31833cdb89e, type: 3}
 --- !u!1 &869282202
 GameObject:
   m_ObjectHideFlags: 0
@@ -23422,8 +23492,8 @@ Transform:
   m_GameObject: {fileID: 1731369795}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: -0.01, z: 0}
-  m_LocalScale: {x: 5, y: 0.01, z: 3}
+  m_LocalPosition: {x: 0, y: -0.01, z: -0.2}
+  m_LocalScale: {x: 14, y: 0.01, z: 10}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 0}
@@ -28576,8 +28646,8 @@ Light:
   serializedVersion: 10
   m_Type: 1
   m_Shape: 0
-  m_Color: {r: 1, g: 0.97, b: 0.93, a: 1}
-  m_Intensity: 1.05
+  m_Color: {r: 1, g: 0.97, b: 0.92, a: 1}
+  m_Intensity: 0.8
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -28586,7 +28656,7 @@ Light:
     m_Type: 2
     m_Resolution: -1
     m_CustomResolution: -1
-    m_Strength: 0.7
+    m_Strength: 0.6
     m_Bias: 0.05
     m_NormalBias: 0.4
     m_NearPlane: 0.2
@@ -28635,7 +28705,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2113313513}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.40821788, y: -0.23456968, z: 0.10938163, w: 0.8754261}
+  m_LocalRotation: {x: 0.38457704, y: -0.2974213, z: 0.1324205, w: 0.86377424}
   m_LocalPosition: {x: 0, y: 3, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -29180,3 +29250,4 @@ SceneRoots:
   - {fileID: 1731369799}
   - {fileID: 1736455710}
   - {fileID: 497850828}
+  - {fileID: 867681708}

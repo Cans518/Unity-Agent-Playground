@@ -6397,6 +6397,7 @@ MonoBehaviour:
   LoopTestClip: 0
   AutoBeginInput: 1
   ShowDebugHud: 1
+  AppIcon: {fileID: 2800000, guid: a8b24565056242a482ff538252124f73, type: 3}
   Runtime: {fileID: 0}
   Pump: {fileID: 0}
   MicSource: {fileID: 0}

@@ -29,14 +29,15 @@ public static class DesktopWindowVerification
             new Vector2Int(800, 600), new Vector2Int(480, 800), new Vector2Int(320, 240) })
         {
             var layout = WorkbenchLayout.Calculate(size.x, size.y);
-            var buttons = new[] { layout.MinimizeButton, layout.MaximizeButton, layout.CloseButton };
+            var buttons = new[] { layout.ThemeSwitch, layout.MinimizeButton, layout.MaximizeButton, layout.CloseButton };
             foreach (var button in buttons)
                 if (button.width <= 0 || button.xMin < layout.Header.xMin || button.xMax > layout.Header.xMax ||
                     button.yMin < layout.Header.yMin || button.yMax > layout.Header.yMax ||
                     button.Overlaps(layout.WindowTitle) || button.Overlaps(layout.SceneView))
                     throw new Exception("Window controls escaped their header or covered title/scene.");
-            for (int i = 1; i < buttons.Length; i++)
-                if (buttons[i - 1].Overlaps(buttons[i])) throw new Exception("Window buttons overlap.");
+            for (int i = 0; i < buttons.Length; i++)
+            for (int j = i + 1; j < buttons.Length; j++)
+                if (buttons[i].Overlaps(buttons[j])) throw new Exception("Theme/window buttons overlap.");
         }
         WorkbenchLayoutVerification.Run();
         Debug.Log("DESKTOP_WINDOW_VERIFICATION_PASSED: defaults, overrides, embedding and custom title-bar layout.");

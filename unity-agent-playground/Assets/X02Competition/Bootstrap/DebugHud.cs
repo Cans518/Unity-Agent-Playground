@@ -37,14 +37,20 @@ namespace X02Competition.Bootstrap
         public Rect SceneViewport => WorkbenchLayout.Calculate(Screen.width / UiScale, Screen.height / UiScale).CameraViewport;
         GUIStyle _panel, _card, _title, _body, _muted, _section, _button, _selected, _primary, _danger, _statusValue;
         GUIStyle _windowButton, _windowClose, _windowTitle;
+        GUIStyle _headerPanel, _headerSubtitle, _themeTrack, _themeChoice, _themeSelected;
+        GUIStyle _themeLabel, _themeActiveLabel;
+        GUISkin _workbenchSkin;
+        bool _styledNight;
         Texture2D _statusDot;
         Font _font;
-        static readonly Color Ink = new Color32(43, 52, 47, 255);
-        static readonly Color Muted = new Color32(99, 108, 101, 255);
-        static readonly Color Accent = new Color32(57, 91, 71, 255);
-        static readonly Color SignalReady = new Color32(61, 130, 86, 255);
-        static readonly Color SignalWaiting = new Color32(183, 128, 43, 255);
-        static readonly Color SignalOff = new Color32(113, 122, 113, 255);
+        public bool IsNight => Launcher != null && Launcher.DayNight != null && Launcher.DayNight.IsNight;
+        WorkbenchPalette Palette => IsNight ? WorkbenchPalette.Night : WorkbenchPalette.Day;
+        Color Ink => Palette.Ink;
+        Color Muted => Palette.Muted;
+        Color Accent => Palette.Accent;
+        Color SignalReady => Palette.Ready;
+        Color SignalWaiting => Palette.Waiting;
+        Color SignalOff => Palette.Off;
 
         // AddComponent invokes Awake/OnEnable before the caller assigns Launcher.
         // Explicit initialization also works before Start and the first gateway event.
@@ -239,10 +245,12 @@ namespace X02Competition.Bootstrap
             var oldBackground = GUI.backgroundColor;
             var oldContent = GUI.contentColor;
             var oldEnabled = GUI.enabled;
+            var oldSkin = GUI.skin;
             // Preserve readable type in small windows; cap growth on large displays.
             var scale = UiScale;
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, Vector3.one * scale);
             GUI.color = GUI.backgroundColor = GUI.contentColor = Color.white;
+            GUI.skin = _workbenchSkin;
             try
             {
                 var width = Screen.width / scale;
@@ -259,13 +267,14 @@ namespace X02Competition.Bootstrap
                 GUI.backgroundColor = oldBackground;
                 GUI.contentColor = oldContent;
                 GUI.enabled = oldEnabled;
+                GUI.skin = oldSkin;
             }
         }
 
         void DrawWorkspace(WorkbenchLayout layout, float width, float height)
         {
             var view = layout.SceneView;
-            var background = new Color32(227, 232, 224, 255);
+            var background = Palette.Canvas;
             // Paint only outside the rendered viewport, including uncovered screen edges.
             Fill(new Rect(0, 0, width, view.y), background);
             Fill(new Rect(0, view.yMax, width, height - view.yMax), background);
@@ -273,7 +282,7 @@ namespace X02Competition.Bootstrap
             Fill(new Rect(view.xMax, view.y, width - view.xMax, view.height), background);
             DrawWindowHeader(layout);
             var window = layout.SceneWindow;
-            var surface = new Color32(250, 249, 245, 255);
+            var surface = Palette.Surface;
             Fill(new Rect(window.x, window.y, window.width, view.y - window.y), surface);
             Fill(new Rect(window.x, view.yMax, window.width, window.yMax - view.yMax), surface);
             Fill(new Rect(window.x, view.y, view.x - window.x, view.height), surface);
@@ -286,7 +295,32 @@ namespace X02Competition.Bootstrap
 
         void DrawWindowHeader(WorkbenchLayout layout)
         {
-            GUI.Label(layout.WindowTitle, DesktopWindow.Title, _windowTitle);
+            GUI.Box(layout.Header, GUIContent.none, _headerPanel);
+            var title = layout.WindowTitle;
+            bool showBrand = title.width >= 280 && title.height >= 40 && Launcher != null && Launcher.AppIcon != null;
+            if (showBrand)
+            {
+                var badge = new Rect(title.x, title.center.y - 21, 42, 42);
+                GUI.DrawTexture(badge, Launcher.AppIcon, ScaleMode.ScaleToFit, true);
+                title.xMin += 56;
+            }
+            _windowTitle.fontSize = title.width < 180 ? 14 : title.width < 250 ? 18 : 22;
+            if (layout.Header.height >= 70 && layout.ThemeSwitch.y == layout.MinimizeButton.y)
+            {
+                GUI.Label(new Rect(title.x, title.y, title.width, 30), DesktopWindow.Title, _windowTitle);
+                GUI.Label(new Rect(title.x, title.y + 31, title.width, 21),
+                    IsNight ? "康养客厅 · 暖光夜间" : "康养客厅 · 自然日光", _headerSubtitle);
+            }
+            else
+                GUI.Label(title, DesktopWindow.Title, _windowTitle);
+            DrawThemeSwitch(layout.ThemeSwitch);
+            if (layout.ThemeSwitch.y > layout.MinimizeButton.y && layout.Header.width >= 420)
+                GUI.Label(new Rect(layout.ThemeSwitch.xMax + 14, layout.ThemeSwitch.y,
+                    layout.Header.xMax - layout.ThemeSwitch.xMax - 24, layout.ThemeSwitch.height),
+                    "界面与场景同步", _headerSubtitle);
+            if (layout.ThemeSwitch.y == layout.MinimizeButton.y)
+                Fill(new Rect(layout.MinimizeButton.x - 12, layout.MinimizeButton.y + 7, 1,
+                    layout.MinimizeButton.height - 14), Palette.Border);
             var window = DesktopWindow.Instance;
             var previousEnabled = GUI.enabled;
             GUI.enabled = previousEnabled && window != null && window.Available;
@@ -307,6 +341,51 @@ namespace X02Competition.Bootstrap
             input.Use();
             if (doubleClick) window.ToggleMaximize();
             else window.BeginDrag();
+        }
+
+        void DrawThemeSwitch(Rect bounds)
+        {
+            GUI.Box(bounds, GUIContent.none, _themeTrack);
+            var previousEnabled = GUI.enabled;
+            GUI.enabled = previousEnabled && Launcher != null && Launcher.DayNight != null;
+            for (int i = 0; i < 2; i++)
+            {
+                bool night = i == 1;
+                var choice = new Rect(bounds.x + 3 + i * (bounds.width - 6) * 0.5f, bounds.y + 3,
+                    (bounds.width - 6) * 0.5f, bounds.height - 6);
+                if (GUI.Button(choice, GUIContent.none, IsNight == night ? _themeSelected : _themeChoice))
+                    Launcher.DayNight.SetNight(night);
+                Color color = IsNight == night ? Accent : Muted;
+                var background = IsNight == night ? Palette.Selected :
+                    choice.Contains(Event.current.mousePosition) ? Palette.Hover : Palette.Card;
+                DrawModeIcon(new Rect(choice.x + 10, choice.center.y - 8, 16, 16), night, color, background);
+                var text = new Rect(choice.x + 31, choice.y, choice.width - 33, choice.height);
+                GUI.Label(text, night ? "夜间" : "日间", IsNight == night ? _themeActiveLabel : _themeLabel);
+            }
+            GUI.enabled = previousEnabled;
+        }
+
+        void DrawModeIcon(Rect rect, bool night, Color color, Color background)
+        {
+            var old = GUI.color;
+            GUI.color = color;
+            if (night)
+            {
+                GUI.DrawTexture(rect, _statusDot);
+                GUI.color = background;
+                GUI.DrawTexture(new Rect(rect.x + 5, rect.y - 2, 13, 13), _statusDot);
+            }
+            else
+            {
+                GUI.DrawTexture(new Rect(rect.center.x - 4, rect.center.y - 4, 8, 8), _statusDot);
+                for (int i = 0; i < 8; i++)
+                {
+                    float angle = i * Mathf.PI * 0.25f;
+                    var direction = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                    DrawIconLine(rect.center + direction * 6f, rect.center + direction * 8f, color);
+                }
+            }
+            GUI.color = old;
         }
 
         static void DrawWindowIcon(Rect button, int icon, Color color)
@@ -573,30 +652,59 @@ namespace X02Competition.Bootstrap
 
         void EnsureStyles()
         {
-            if (_panel != null) return;
-            _font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Arial" }, 20);
+            if (_panel != null && _styledNight == IsNight) return;
+            ReleaseStyleTextures();
+            _styledNight = IsNight;
+            if (_font == null)
+                _font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Arial" }, 20);
+            var palette = Palette;
             _body = TextStyle(20, Ink);
             _muted = TextStyle(16, Muted);
             _section = TextStyle(18, Ink, FontStyle.Bold);
             _title = TextStyle(24, Ink, FontStyle.Bold);
-            _windowTitle = new GUIStyle(_title) { wordWrap = false, clipping = TextClipping.Clip };
-            _windowButton = new GUIStyle(GUI.skin.button) { border = new RectOffset(), padding = new RectOffset() };
+            _windowTitle = new GUIStyle(_title) { wordWrap = false, clipping = TextClipping.Clip,
+                alignment = TextAnchor.MiddleLeft, padding = new RectOffset(), margin = new RectOffset() };
+            _headerSubtitle = TextStyle(14, Muted);
+            _headerSubtitle.alignment = TextAnchor.MiddleLeft;
+            _headerSubtitle.padding = new RectOffset();
+            _headerSubtitle.wordWrap = false;
+            _headerSubtitle.clipping = TextClipping.Clip;
+            _headerPanel = new GUIStyle { border = new RectOffset(8, 8, 8, 8) };
+            _headerPanel.normal.background = Surface(palette.Header);
+            _themeTrack = new GUIStyle(_headerPanel);
+            _themeTrack.normal.background = Surface(palette.Card);
+            _windowButton = new GUIStyle(GUI.skin.button) { border = new RectOffset(8, 8, 8, 8), padding = new RectOffset() };
             _windowButton.normal.background = null;
-            _windowButton.hover.background = Surface(new Color32(210, 219, 205, 255));
-            _windowButton.active.background = Surface(new Color32(192, 205, 188, 255));
+            _windowButton.hover.background = Surface(palette.Hover);
+            _windowButton.active.background = Surface(palette.Pressed);
             _windowButton.focused.background = _windowButton.hover.background;
             _windowClose = new GUIStyle(_windowButton);
             _windowClose.hover.background = Surface(new Color32(183, 59, 55, 255));
             _windowClose.active.background = Surface(new Color32(151, 41, 38, 255));
+            _themeChoice = new GUIStyle(_windowButton) { font = _font, fontSize = 16, alignment = TextAnchor.MiddleLeft,
+                wordWrap = false, clipping = TextClipping.Clip };
+            _themeChoice.normal.textColor = _themeChoice.hover.textColor = _themeChoice.active.textColor =
+                _themeChoice.focused.textColor = Muted;
+            _themeSelected = new GUIStyle(_themeChoice) { fontStyle = FontStyle.Bold };
+            _themeSelected.normal.background = Surface(palette.Selected);
+            _themeSelected.normal.textColor = _themeSelected.hover.textColor = _themeSelected.active.textColor =
+                _themeSelected.focused.textColor = Accent;
+            _themeLabel = TextStyle(16, Muted);
+            _themeLabel.alignment = TextAnchor.MiddleLeft;
+            _themeLabel.padding = new RectOffset();
+            _themeLabel.wordWrap = false;
+            _themeLabel.clipping = TextClipping.Clip;
+            _themeActiveLabel = new GUIStyle(_themeLabel) { fontStyle = FontStyle.Bold };
+            _themeActiveLabel.normal.textColor = Accent;
             _statusValue = TextStyle(18, Ink, FontStyle.Bold);
             _statusValue.padding = new RectOffset(2, 2, 0, 0);
             _statusValue.wordWrap = false;
             _statusValue.clipping = TextClipping.Clip;
             _statusDot = StatusDot();
             _panel = new GUIStyle { padding = new RectOffset(18, 18, 18, 18), border = new RectOffset(8, 8, 8, 8) };
-            _panel.normal.background = Surface(new Color32(250, 249, 245, 253));
+            _panel.normal.background = Surface(palette.Surface);
             _card = new GUIStyle { padding = new RectOffset(12, 12, 12, 12), margin = new RectOffset(0, 0, 3, 3), border = new RectOffset(8, 8, 8, 8) };
-            _card.normal.background = Surface(new Color32(239, 241, 235, 255));
+            _card.normal.background = Surface(palette.Card);
             _button = new GUIStyle(GUI.skin.button)
             {
                 font = _font, fontSize = 18, fixedHeight = 0, wordWrap = true,
@@ -605,27 +713,53 @@ namespace X02Competition.Bootstrap
                 alignment = TextAnchor.MiddleCenter, clipping = TextClipping.Overflow,
                 contentOffset = Vector2.zero
             };
-            _button.normal.background = Surface(new Color32(233, 235, 228, 255));
-            _button.hover.background = Surface(new Color32(220, 226, 215, 255));
-            _button.active.background = Surface(new Color32(199, 213, 193, 255));
+            _button.normal.background = Surface(palette.Button);
+            _button.hover.background = Surface(palette.Hover);
+            _button.active.background = Surface(palette.Pressed);
             _button.focused.background = _button.hover.background;
             _button.normal.textColor = _button.hover.textColor = _button.active.textColor = _button.focused.textColor = Ink;
             _selected = new GUIStyle(_button);
-            _selected.normal.background = Surface(new Color32(214, 228, 207, 255));
+            _selected.normal.background = Surface(palette.Selected);
             _selected.normal.textColor = Accent;
             _primary = new GUIStyle(_button) { fontStyle = FontStyle.Bold };
             _primary.normal.background = Surface(Accent);
-            _primary.hover.background = Surface(new Color32(71, 109, 86, 255));
+            _primary.hover.background = Surface(Color.Lerp(Accent, Ink, 0.12f));
             _primary.focused.background = _primary.hover.background;
-            _primary.active.background = Surface(new Color32(42, 73, 54, 255));
-            _primary.normal.textColor = _primary.hover.textColor = _primary.focused.textColor = _primary.active.textColor = Color.white;
+            _primary.active.background = Surface(Color.Lerp(Accent, Ink, 0.22f));
+            _primary.normal.textColor = _primary.hover.textColor = _primary.focused.textColor = _primary.active.textColor = palette.OnAccent;
             _danger = new GUIStyle(_button);
-            _danger.normal.background = Surface(new Color32(244, 230, 224, 255));
-            _danger.hover.background = Surface(new Color32(236, 212, 204, 255));
+            _danger.normal.background = Surface(palette.Danger);
+            _danger.hover.background = Surface(palette.DangerHover);
             _danger.focused.background = _danger.hover.background;
-            _danger.active.background = Surface(new Color32(225, 193, 182, 255));
+            _danger.active.background = Surface(palette.DangerPressed);
             _danger.normal.textColor = _danger.hover.textColor = _danger.focused.textColor =
-                _danger.active.textColor = new Color32(139, 59, 45, 255);
+                _danger.active.textColor = palette.DangerText;
+            _workbenchSkin = Instantiate(GUI.skin);
+            _workbenchSkin.hideFlags = HideFlags.HideAndDontSave;
+            _workbenchSkin.verticalScrollbar = new GUIStyle(GUI.skin.verticalScrollbar) { fixedWidth = 9 };
+            _workbenchSkin.verticalScrollbar.normal.background = Surface(palette.Card);
+            _workbenchSkin.verticalScrollbarThumb = new GUIStyle(GUI.skin.verticalScrollbarThumb)
+                { border = new RectOffset(4, 4, 4, 4) };
+            var thumb = Surface(palette.Scrollbar);
+            _workbenchSkin.verticalScrollbarThumb.normal.background = thumb;
+            _workbenchSkin.verticalScrollbarThumb.hover.background = thumb;
+            _workbenchSkin.verticalScrollbarThumb.active.background = thumb;
+        }
+
+        void ReleaseStyleTextures()
+        {
+            foreach (var texture in _textures)
+                if (texture != null)
+                {
+                    if (Application.isPlaying) Destroy(texture);
+                    else DestroyImmediate(texture);
+                }
+            _textures.Clear();
+            if (_workbenchSkin != null)
+            {
+                if (Application.isPlaying) Destroy(_workbenchSkin);
+                else DestroyImmediate(_workbenchSkin);
+            }
         }
 
         Texture2D StatusDot()
@@ -680,7 +814,7 @@ namespace X02Competition.Bootstrap
         void OnDestroy()
         {
             UnbindRuntime();
-            foreach (var texture in _textures) if (texture != null) Destroy(texture);
+            ReleaseStyleTextures();
             if (_font != null) Destroy(_font);
         }
     }

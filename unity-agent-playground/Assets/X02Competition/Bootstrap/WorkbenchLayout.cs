@@ -10,6 +10,7 @@ namespace X02Competition.Bootstrap
         public readonly Rect MinimizeButton;
         public readonly Rect MaximizeButton;
         public readonly Rect CloseButton;
+        public readonly Rect ThemeSwitch;
         public readonly Rect Information;
         public readonly Rect Operations;
         public readonly Rect SceneWindow;
@@ -19,11 +20,31 @@ namespace X02Competition.Bootstrap
         WorkbenchLayout(Rect header, Rect information, Rect operations, Rect scene, float width, float height)
         {
             Header = header;
-            float buttonWidth = Mathf.Min(46f, header.width / 3f);
-            MinimizeButton = new Rect(header.xMax - buttonWidth * 3, header.y, buttonWidth, header.height);
-            MaximizeButton = new Rect(header.xMax - buttonWidth * 2, header.y, buttonWidth, header.height);
-            CloseButton = new Rect(header.xMax - buttonWidth, header.y, buttonWidth, header.height);
-            WindowTitle = new Rect(header.x, header.y, Mathf.Max(0, header.width - buttonWidth * 3 - 12), header.height);
+            bool compact = width < 760;
+            float padding = Mathf.Min(12f, header.width * 0.025f);
+            float buttonWidth = Mathf.Min(42f, header.width / 4f);
+            float buttonGap = Mathf.Min(4f, header.width * 0.01f);
+            float buttonHeight = Mathf.Min(40f, header.height * (compact ? 0.42f : 0.65f));
+            if (compact)
+                buttonHeight = Mathf.Min(buttonHeight, Mathf.Max(0.001f,
+                    (header.height - padding * 2 - Mathf.Min(4f, header.height * 0.08f)) * 0.5f));
+            float buttonY = compact ? header.y + padding : header.center.y - buttonHeight * 0.5f;
+            float controlsLeft = header.xMax - padding - buttonWidth * 3 - buttonGap * 2;
+            MinimizeButton = new Rect(controlsLeft, buttonY, buttonWidth, buttonHeight);
+            MaximizeButton = new Rect(controlsLeft + buttonWidth + buttonGap, buttonY, buttonWidth, buttonHeight);
+            CloseButton = new Rect(header.xMax - padding - buttonWidth, buttonY, buttonWidth, buttonHeight);
+            float themeWidth = Mathf.Min(160f, header.width - padding * 2);
+            if (compact)
+            {
+                ThemeSwitch = new Rect(header.x + padding, header.yMax - padding - buttonHeight, themeWidth, buttonHeight);
+                WindowTitle = new Rect(header.x + padding, buttonY, Mathf.Max(0, controlsLeft - header.x - padding * 2), buttonHeight);
+            }
+            else
+            {
+                ThemeSwitch = new Rect(controlsLeft - 24 - themeWidth, buttonY, themeWidth, buttonHeight);
+                WindowTitle = new Rect(header.x + padding, header.y + padding,
+                    Mathf.Max(0, ThemeSwitch.x - header.x - padding - 16), header.height - padding * 2);
+            }
             Information = information;
             Operations = operations;
             SceneWindow = scene;
@@ -42,7 +63,8 @@ namespace X02Competition.Bootstrap
             width = Mathf.Max(1, width);
             height = Mathf.Max(1, height);
             var margin = Mathf.Min(12, width * 0.04f, height * 0.04f);
-            var header = new Rect(margin, margin, width - margin * 2, Mathf.Min(44, height * 0.12f));
+            var header = new Rect(margin, margin, width - margin * 2,
+                Mathf.Min(width < 760 ? 108f : 76f, height * 0.28f));
             var top = header.yMax + margin;
             var availableWidth = width - margin * 2;
             var availableHeight = height - top - margin;

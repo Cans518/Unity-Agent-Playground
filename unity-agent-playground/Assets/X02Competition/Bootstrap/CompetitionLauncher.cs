@@ -43,6 +43,8 @@ namespace X02Competition.Bootstrap
 
         [Header("调试")]
         public bool ShowDebugHud = true;
+        [Header("工作台")]
+        public Texture2D AppIcon;
 
         // 运行时组件（DebugHud 需要）
         [HideInInspector] public LinkskyGatewayServer Server;
@@ -56,6 +58,7 @@ namespace X02Competition.Bootstrap
         [HideInInspector] public LocomotionCommander Loco;
         [HideInInspector] public SkillRouter Router;
         [HideInInspector] public RobotCameraRig Cameras;
+        [HideInInspector] public DayNightController DayNight;
 
         const string RobotTag = "robot";
         System.Collections.Generic.Dictionary<string, object> _agentMeta;
@@ -105,6 +108,8 @@ namespace X02Competition.Bootstrap
 
             // ---- L3：主线程泵 + HUD ----
             Pump = gameObject.AddComponent<MainThreadPump>();
+            DayNight = gameObject.AddComponent<DayNightController>();
+            DayNight.Initialize();
             if (ShowDebugHud)
             {
                 Hud = gameObject.AddComponent<DebugHud>();

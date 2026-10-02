@@ -327,12 +327,10 @@ namespace X02Competition.Bootstrap
             if (GUI.Button(layout.MinimizeButton, new GUIContent("", "最小化"), _windowButton)) window.Minimize();
             if (GUI.Button(layout.MaximizeButton, new GUIContent("", window != null && window.IsMaximized ? "还原" : "最大化"), _windowButton))
                 window.ToggleMaximize();
-            if (GUI.Button(layout.CloseButton, new GUIContent("", "关闭"), _windowClose)) window.Close();
+            if (GUI.Button(layout.CloseButton, new GUIContent("×", "关闭"), _windowClose)) window.Close();
             var color = GUI.enabled ? Ink : Muted;
             DrawWindowIcon(layout.MinimizeButton, 0, color);
             DrawWindowIcon(layout.MaximizeButton, window != null && window.IsMaximized ? 2 : 1, color);
-            DrawWindowIcon(layout.CloseButton, 3, GUI.enabled && layout.CloseButton.Contains(Event.current.mousePosition)
-                ? Color.white : color);
             GUI.enabled = previousEnabled;
             var input = Event.current;
             if (window == null || !window.Available || input.type != EventType.MouseDown ||
@@ -394,12 +392,6 @@ namespace X02Competition.Bootstrap
             float size = Mathf.Min(14f, button.width * 0.4f, button.height * 0.5f);
             var rect = new Rect(center.x - size * 0.5f, center.y - size * 0.5f, size, size);
             if (icon == 0) { Fill(new Rect(rect.x, center.y, size, 1.5f), color); return; }
-            if (icon == 3)
-            {
-                DrawIconLine(new Vector2(rect.x, rect.y), new Vector2(rect.xMax, rect.yMax), color);
-                DrawIconLine(new Vector2(rect.xMax, rect.y), new Vector2(rect.x, rect.yMax), color);
-                return;
-            }
             if (icon == 2)
             {
                 rect = new Rect(rect.x, rect.y + 3, size - 3, size - 3);
@@ -678,9 +670,17 @@ namespace X02Competition.Bootstrap
             _windowButton.hover.background = Surface(palette.Hover);
             _windowButton.active.background = Surface(palette.Pressed);
             _windowButton.focused.background = _windowButton.hover.background;
-            _windowClose = new GUIStyle(_windowButton);
+            _windowClose = new GUIStyle(_windowButton)
+            {
+                font = _font, fontSize = 24, fontStyle = FontStyle.Normal,
+                alignment = TextAnchor.MiddleCenter, wordWrap = false, clipping = TextClipping.Clip
+            };
+            _windowClose.normal.textColor = Ink;
             _windowClose.hover.background = Surface(new Color32(183, 59, 55, 255));
             _windowClose.active.background = Surface(new Color32(151, 41, 38, 255));
+            _windowClose.focused.background = _windowClose.hover.background;
+            _windowClose.hover.textColor = _windowClose.active.textColor =
+                _windowClose.focused.textColor = Color.white;
             _themeChoice = new GUIStyle(_windowButton) { font = _font, fontSize = 16, alignment = TextAnchor.MiddleLeft,
                 wordWrap = false, clipping = TextClipping.Clip };
             _themeChoice.normal.textColor = _themeChoice.hover.textColor = _themeChoice.active.textColor =

@@ -51,10 +51,18 @@ public class X02newAgent : Agent
     [Min(0.05f)] public float gaitStartBlendSeconds = 0.30f;
     [Min(0.05f)] public float gaitStopBlendSeconds = 0.80f;
     [Min(0f)] public float standCommandDeadband = 0.01f;
+    [Min(0.1f)] public float commandLinearAcceleration = 0.8f;
+    [Min(0.1f)] public float stopLinearDeceleration = 0.6f;
+    float _policyForwardCommand;
+    float _policyLateralCommand;
+    float _policyTurnCommand;
+    bool _brakingTranslation;
+    float _stopBrakeStableTime;
     float _gaitAmplitude;
     float _nextRuntimeGaitTelemetryTime;
     bool _automaticReverseHeld;
     float _automaticReverseTarget = 0.4f;
+    Vector3 _keyboardDirection;
 
     public float CurrentGaitAmplitude => _gaitAmplitude;
     public int CurrentGaitPhase => tp;
@@ -70,6 +78,7 @@ public class X02newAgent : Agent
 
     Collider[] _colliders;
     float _baseMass;
+    float _articulationMass;
     float _pushTimer;
     [Header("Observation Noise")]
     public bool addNoise = true;
@@ -81,6 +90,8 @@ public class X02newAgent : Agent
     public override void Initialize()
     {
         arts = this.GetComponentsInChildren<ArticulationBody>();
+        _articulationMass = 0f;
+        foreach (var link in arts) _articulationMass += link.mass;
         ActionNum = 0;
         int armnum = 0;
         for (int k = 0; k < arts.Length; k++)
@@ -143,6 +154,7 @@ public class X02newAgent : Agent
         // A teleported episode must not resume an upper-body trajectory from the previous pose.
         GetComponentInChildren<X02Competition.Robot.GesturePlayer>()?.ResetToRest();
         _automaticReverseHeld = false;
+        _keyboardDirection = Vector3.zero;
         tp = 0;
         tt = 0;
         for (int i = 0; i< 12; i++) u[i] = 0;
@@ -187,6 +199,11 @@ public class X02newAgent : Agent
             vd=0;
             wr=0;
         }
+        _policyForwardCommand = vr;
+        _policyLateralCommand = vd;
+        _policyTurnCommand = wr;
+        _brakingTranslation = false;
+        _stopBrakeStableTime = 0f;
         // The original X02new stand branch uses zero gait amplitude when all
         // motion commands are zero. Start an idle runtime episode in that same
         // standing state; training episodes with a sampled command start in gait.
@@ -235,9 +252,9 @@ public class X02newAgent : Agent
             sensor.AddObservation(ApplyNoise(acts[i].jointPosition[0], jointPosNoise));
             sensor.AddObservation(ApplyNoise(acts[i].jointVelocity[0], jointVelNoise));
         }
-        sensor.AddObservation(vr);
-        sensor.AddObservation(vd);
-        sensor.AddObservation(wr);
+        sensor.AddObservation(train ? vr : _policyForwardCommand);
+        sensor.AddObservation(train ? vd : _policyLateralCommand);
+        sensor.AddObservation(train ? wr : _policyTurnCommand);
         sensor.AddObservation(Mathf.Sin(3.14f * 1 * tp / T1));
         sensor.AddObservation(Mathf.Cos(3.14f * 1 * tp / T1));
     }
@@ -329,7 +346,12 @@ public class X02newAgent : Agent
     public bool IsGaitSettled(float maximumAmplitude = 1f)
     {
         return MotionCommandMagnitude() <= standCommandDeadband &&
-               _gaitAmplitude <= Mathf.Max(0f, maximumAmplitude);
+               Mathf.Max(Mathf.Abs(vr), Mathf.Abs(vd), Mathf.Abs(wr)) <= standCommandDeadband &&
+               _gaitAmplitude <= Mathf.Max(0f, maximumAmplitude) &&
+               body != null &&
+               Vector3.ProjectOnPlane(arts[0].velocity, Vector3.up).magnitude <= 0.08f &&
+               arts[0].angularVelocity.magnitude <= 0.2f &&
+               Vector3.Angle(body.up, Vector3.up) <= 5f;
     }
 
     public void SetAutomaticReverseHeld(bool held, float targetMagnitude = 0.4f)
@@ -340,6 +362,23 @@ public class X02newAgent : Agent
 
     void FixedUpdate()
     {
+        if (keyboard && !externalCommandActive)
+        {
+            UpdateKeyboardStyleCommand(
+                Input.GetKey(KeyCode.W),
+                Input.GetKey(KeyCode.S),
+                Input.GetKey(KeyCode.Q),
+                Input.GetKey(KeyCode.E),
+                Input.GetKey(KeyCode.A),
+                Input.GetKey(KeyCode.D),
+                0.4f);
+        }
+        else if (_automaticReverseHeld && !externalCommandActive)
+            UpdateKeyboardStyleCommand(false, true, false, false, false, false,
+                                       _automaticReverseTarget);
+
+        UpdateStoppingBrake();
+        UpdatePolicyCommands();
         UpdateGaitAmplitude();
 
         tp++;
@@ -358,21 +397,6 @@ public class X02newAgent : Agent
         if (tp >= 2 * T1) tp = 0;
 
         tt++;
-        if (keyboard && !externalCommandActive)
-        {
-            UpdateKeyboardStyleCommand(
-                Input.GetKey(KeyCode.W),
-                Input.GetKey(KeyCode.S),
-                Input.GetKey(KeyCode.Q),
-                Input.GetKey(KeyCode.E),
-                Input.GetKey(KeyCode.A),
-                Input.GetKey(KeyCode.D),
-                1f);
-        }
-        else if (_automaticReverseHeld && !externalCommandActive)
-            UpdateKeyboardStyleCommand(false, true, false, false, false, false,
-                                       _automaticReverseTarget);
-
         float uSumAbs = 0f;
         for (int i = 0; i < u.Length; i++) uSumAbs += Mathf.Abs(u[i]);
         var u_penalty = -1f * uSumAbs;
@@ -382,9 +406,9 @@ public class X02newAgent : Agent
         var live_reward = 1f;
         var ori_reward1 = -0.1f * Mathf.Abs(EulerTrans(body.eulerAngles[0]));
         var ori_reward2 = -0.1f * Mathf.Abs(EulerTrans(body.eulerAngles[2]));
-        var wel_reward = 1 - 2*Mathf.Abs(wel[1] - wr);
-        var vel_reward = 1 - 2*Mathf.Abs(vel[2] - vr) - 2*Mathf.Abs(vel[0]-vd)- 1*Mathf.Abs(vel[1]);
-        var reward = live_reward + (ori_reward1 + ori_reward2) * 1 +  wel_reward * 1 + vel_reward + (vr==0 && vd==0 && wr==0 ? 1f : 0.1f)*u_penalty;
+        var wel_reward = 1 - 2*Mathf.Abs(wel[1] - _policyTurnCommand);
+        var vel_reward = 1 - 2*Mathf.Abs(vel[2] - _policyForwardCommand) - 2*Mathf.Abs(vel[0]-_policyLateralCommand)- 1*Mathf.Abs(vel[1]);
+        var reward = live_reward + (ori_reward1 + ori_reward2) * 1 +  wel_reward * 1 + vel_reward + (MotionCommandMagnitude()==0 ? 1f : 0.1f)*u_penalty;
 
         AddReward(reward);
         float fallang=30f;
@@ -430,36 +454,118 @@ public class X02newAgent : Agent
         bool turnRightHeld,
         float reverseMagnitude)
     {
-        const float commandStep = 0.01f;
-        if (vd == 0f && wr == 0f)
+        var requested = Vector3.zero;
+        if (forwardHeld != reverseHeld)
+            requested.x = forwardHeld ? 0.8f : -Mathf.Clamp(reverseMagnitude, 0.4f, 1f);
+        else if (leftHeld != rightHeld)
+            requested.y = leftHeld ? -0.3f : 0.3f;
+        else if (turnLeftHeld != turnRightHeld)
+            requested.z = turnLeftHeld ? -0.6f : 0.6f;
+
+        // Switching axes or reversing must wait for physical support, not just
+        // a zero request while the policy and body still carry momentum.
+        if (requested != Vector3.zero && requested.normalized != _keyboardDirection)
         {
-            if (forwardHeld) vr = Mathf.MoveTowards(vr, 1.2f, commandStep);
-            else if (reverseHeld) vr = Mathf.MoveTowards(
-                vr, -Mathf.Clamp(reverseMagnitude, 0.4f, 1f), commandStep);
-            else vr = Mathf.MoveTowards(vr, 0f, commandStep);
+            if (!IsGaitSettled() || !IsGaitSupportPhase())
+                requested = Vector3.zero;
+            else
+                _keyboardDirection = requested.normalized;
         }
-        if (vr == 0f && wr == 0f)
-        {
-            if (leftHeld) vd = Mathf.MoveTowards(vd, -0.6f, commandStep / 2f);
-            else if (rightHeld) vd = Mathf.MoveTowards(vd, 0.6f, commandStep / 2f);
-            else vd = Mathf.MoveTowards(vd, 0f, commandStep);
-        }
-        if (vr == 0f && vd == 0f)
-        {
-            if (turnLeftHeld) wr = Mathf.MoveTowards(wr, -1.2f, 2f * commandStep);
-            else if (turnRightHeld) wr = Mathf.MoveTowards(wr, 1.2f, 2f * commandStep);
-            else wr = Mathf.MoveTowards(wr, 0f, commandStep);
-        }
+        // Release immediately requests a stop. The policy owns the single ramp,
+        // and the measured-velocity brake can engage on this same physics step.
+        vr = requested.x;
+        vd = requested.y;
+        wr = requested.z;
     }
 
     float MotionCommandMagnitude()
     {
-        return Mathf.Max(Mathf.Abs(vr), Mathf.Abs(vd), Mathf.Abs(wr));
+        if (train) return Mathf.Max(Mathf.Abs(vr), Mathf.Abs(vd), Mathf.Abs(wr));
+        return Mathf.Max(Mathf.Abs(_policyForwardCommand),
+            Mathf.Abs(_policyLateralCommand), Mathf.Abs(_policyTurnCommand));
+    }
+
+    void UpdatePolicyCommands()
+    {
+        // A zero request must brake the policy before removing its stepping
+        // scaffold. Keep requests separate so a one-shot stop stays latched.
+        if (train)
+        {
+            _policyForwardCommand = vr;
+            _policyLateralCommand = vd;
+            _policyTurnCommand = wr;
+            return;
+        }
+        bool stoppingForward = Mathf.Abs(vr) <= standCommandDeadband &&
+                               Mathf.Abs(_policyForwardCommand) > standCommandDeadband;
+        bool stoppingLateral = Mathf.Abs(vd) <= standCommandDeadband &&
+                               Mathf.Abs(_policyLateralCommand) > standCommandDeadband;
+        bool stoppingTurn = Mathf.Abs(wr) <= standCommandDeadband &&
+                            Mathf.Abs(_policyTurnCommand) > standCommandDeadband;
+        // A replacement turn must wait for the previous translation command
+        // to brake. Explicit combined navigation requests remain supported.
+        _policyForwardCommand = ApproachLinearCommand(
+            _policyForwardCommand, stoppingLateral || stoppingTurn ? 0f : vr);
+        _policyLateralCommand = ApproachLinearCommand(
+            _policyLateralCommand, stoppingForward || stoppingTurn ? 0f : vd);
+        float requestedTurn = stoppingForward || stoppingLateral ? 0f : wr;
+        bool reversingTurn = _policyTurnCommand * requestedTurn < 0f;
+        float turnRate = reversingTurn || Mathf.Abs(requestedTurn) < Mathf.Abs(_policyTurnCommand)
+            ? 1.8f : 1.2f;
+        _policyTurnCommand = Mathf.MoveTowards(_policyTurnCommand,
+            reversingTurn ? 0f : requestedTurn, turnRate * Time.fixedDeltaTime);
+    }
+
+    float ApproachLinearCommand(float current, float requested)
+    {
+        bool reversing = current * requested < 0f;
+        float rate = reversing || Mathf.Abs(requested) < Mathf.Abs(current)
+            ? stopLinearDeceleration : commandLinearAcceleration;
+        return Mathf.MoveTowards(current, reversing ? 0f : requested,
+            Mathf.Max(0.1f, rate) * Time.fixedDeltaTime);
+    }
+
+    void UpdateStoppingBrake()
+    {
+        if (train || Mathf.Max(Mathf.Abs(vr), Mathf.Abs(vd), Mathf.Abs(wr)) > standCommandDeadband)
+        {
+            _brakingTranslation = false;
+            _stopBrakeStableTime = 0f;
+            return;
+        }
+        _brakingTranslation |= Mathf.Abs(_policyForwardCommand) > standCommandDeadband ||
+                               Mathf.Abs(_policyLateralCommand) > standCommandDeadband;
+        if (!_brakingTranslation) return;
+
+        // As in terminal navigation braking, remove residual planar momentum
+        // with a bounded force. The policy still balances the articulated body;
+        // never overwrite its pose, angular velocity or vertical motion.
+        Vector3 planarVelocity = Vector3.ProjectOnPlane(arts[0].velocity, Vector3.up);
+        Vector3 acceleration = Vector3.ClampMagnitude(
+            -planarVelocity / 0.35f, Mathf.Max(0.1f, stopLinearDeceleration));
+        // The root link is only a fraction of the connected robot's mass.
+        arts[0].AddForce(acceleration * _articulationMass, ForceMode.Force);
+        bool stable = IsGaitSettled() && planarVelocity.magnitude <= 0.03f;
+        _stopBrakeStableTime = stable ? _stopBrakeStableTime + Time.fixedDeltaTime : 0f;
+        if (_stopBrakeStableTime >= 0.25f) _brakingTranslation = false;
     }
 
     void UpdateGaitAmplitude()
     {
         bool wantsToStand = MotionCommandMagnitude() <= standCommandDeadband;
+        if (wantsToStand && !train)
+        {
+            // Keep the current swing intact until both reference feet have
+            // landed. Shrinking it mid-swing can leave forward momentum on
+            // an incomplete support step even after a gradual command stop.
+            if (IsGaitSupportPhase(0))
+            {
+                float halfCycleSeconds = Mathf.Max(1, T1) * Time.fixedDeltaTime;
+                _gaitAmplitude = Mathf.MoveTowards(_gaitAmplitude, 0f,
+                    40f * halfCycleSeconds / Mathf.Max(0.05f, gaitStopBlendSeconds));
+            }
+            return;
+        }
         float targetAmplitude = wantsToStand ? 0f : 40f;
         float blendSeconds = wantsToStand ? gaitStopBlendSeconds : gaitStartBlendSeconds;
         float blendRate = 40f / Mathf.Max(0.05f, blendSeconds);
@@ -487,8 +593,9 @@ public class X02newAgent : Agent
         }
         float actionRms = Mathf.Sqrt(actionSumSquares / Mathf.Max(1, ActionNum));
         Debug.Log(
-            $"[X02Gait] source={(keyboard ? "keyboard" : _automaticReverseHeld ? "auto-S" : "external")}; " +
-            $"command=({vr:F3}, {vd:F3}, {wr:F3}); " +
+            $"[X02Gait] source={(externalCommandActive ? "skill" : keyboard ? "keyboard" : _automaticReverseHeld ? "auto-S" : "external")}; " +
+            $"command=({_policyForwardCommand:F3}, {_policyLateralCommand:F3}, {_policyTurnCommand:F3}); " +
+            $"requested=({vr:F3}, {vd:F3}, {wr:F3}); " +
             $"phase={tp}/{2 * T1}; amplitude={_gaitAmplitude:F1}; " +
             $"localVelocity=({localVelocity.x:F3}, {localVelocity.y:F3}, {localVelocity.z:F3}); " +
             $"localAngularVelocity=({localAngularVelocity.x:F3}, {localAngularVelocity.y:F3}, {localAngularVelocity.z:F3}); " +

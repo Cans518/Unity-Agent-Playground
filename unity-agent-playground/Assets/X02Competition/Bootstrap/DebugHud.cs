@@ -36,6 +36,7 @@ namespace X02Competition.Bootstrap
         static float UiScale => Mathf.Clamp(Mathf.Min(Screen.width / 1920f, Screen.height / 1080f), 1f, 1.35f);
         public Rect SceneViewport => WorkbenchLayout.Calculate(Screen.width / UiScale, Screen.height / UiScale).CameraViewport;
         GUIStyle _panel, _card, _title, _body, _muted, _section, _button, _selected, _primary, _danger, _statusValue;
+        GUIStyle _windowButton, _windowClose, _windowTitle;
         Texture2D _statusDot;
         Font _font;
         static readonly Color Ink = new Color32(43, 52, 47, 255);
@@ -270,7 +271,7 @@ namespace X02Competition.Bootstrap
             Fill(new Rect(0, view.yMax, width, height - view.yMax), background);
             Fill(new Rect(0, view.y, view.x, view.height), background);
             Fill(new Rect(view.xMax, view.y, width - view.xMax, view.height), background);
-            GUI.Label(layout.Header, "X2  交互控制台", _title);
+            DrawWindowHeader(layout);
             var window = layout.SceneWindow;
             var surface = new Color32(250, 249, 245, 255);
             Fill(new Rect(window.x, window.y, window.width, view.y - window.y), surface);
@@ -280,8 +281,65 @@ namespace X02Competition.Bootstrap
             DrawSceneHeader(window, view);
             if (window.yMax - view.yMax >= 22)
                 GUI.Label(new Rect(view.x + 6, view.yMax + 2, view.width - 12, window.yMax - view.yMax - 2),
-                    Launcher != null && Launcher.Cameras != null && Launcher.Cameras.ViewIndex == 3
-                        ? "视口内右键拖动环绕 · 滚轮缩放" : "C 轮换视角 · F2–F5 直达", _muted);
+                    "滚轮缩放 · 左键平移 · 右键环绕", _muted);
+        }
+
+        void DrawWindowHeader(WorkbenchLayout layout)
+        {
+            GUI.Label(layout.WindowTitle, DesktopWindow.Title, _windowTitle);
+            var window = DesktopWindow.Instance;
+            var previousEnabled = GUI.enabled;
+            GUI.enabled = previousEnabled && window != null && window.Available;
+            if (GUI.Button(layout.MinimizeButton, new GUIContent("", "最小化"), _windowButton)) window.Minimize();
+            if (GUI.Button(layout.MaximizeButton, new GUIContent("", window != null && window.IsMaximized ? "还原" : "最大化"), _windowButton))
+                window.ToggleMaximize();
+            if (GUI.Button(layout.CloseButton, new GUIContent("", "关闭"), _windowClose)) window.Close();
+            var color = GUI.enabled ? Ink : Muted;
+            DrawWindowIcon(layout.MinimizeButton, 0, color);
+            DrawWindowIcon(layout.MaximizeButton, window != null && window.IsMaximized ? 2 : 1, color);
+            DrawWindowIcon(layout.CloseButton, 3, GUI.enabled && layout.CloseButton.Contains(Event.current.mousePosition)
+                ? Color.white : color);
+            GUI.enabled = previousEnabled;
+            var input = Event.current;
+            if (window == null || !window.Available || input.type != EventType.MouseDown ||
+                input.button != 0 || !layout.WindowTitle.Contains(input.mousePosition)) return;
+            bool doubleClick = input.clickCount == 2;
+            input.Use();
+            if (doubleClick) window.ToggleMaximize();
+            else window.BeginDrag();
+        }
+
+        static void DrawWindowIcon(Rect button, int icon, Color color)
+        {
+            var center = button.center;
+            float size = Mathf.Min(14f, button.width * 0.4f, button.height * 0.5f);
+            var rect = new Rect(center.x - size * 0.5f, center.y - size * 0.5f, size, size);
+            if (icon == 0) { Fill(new Rect(rect.x, center.y, size, 1.5f), color); return; }
+            if (icon == 3)
+            {
+                DrawIconLine(new Vector2(rect.x, rect.y), new Vector2(rect.xMax, rect.yMax), color);
+                DrawIconLine(new Vector2(rect.xMax, rect.y), new Vector2(rect.x, rect.yMax), color);
+                return;
+            }
+            if (icon == 2)
+            {
+                rect = new Rect(rect.x, rect.y + 3, size - 3, size - 3);
+                Fill(new Rect(rect.x + 3, rect.y - 3, rect.width, 1.5f), color);
+                Fill(new Rect(rect.xMax + 1.5f, rect.y - 3, 1.5f, rect.height), color);
+            }
+            Fill(new Rect(rect.x, rect.y, rect.width, 1.5f), color);
+            Fill(new Rect(rect.x, rect.yMax - 1.5f, rect.width, 1.5f), color);
+            Fill(new Rect(rect.x, rect.y, 1.5f, rect.height), color);
+            Fill(new Rect(rect.xMax - 1.5f, rect.y, 1.5f, rect.height), color);
+        }
+
+        static void DrawIconLine(Vector2 start, Vector2 end, Color color)
+        {
+            var matrix = GUI.matrix;
+            var delta = end - start;
+            GUIUtility.RotateAroundPivot(Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, start);
+            Fill(new Rect(start.x, start.y - 0.75f, delta.magnitude, 1.5f), color);
+            GUI.matrix = matrix;
         }
 
         void DrawSceneHeader(Rect window, Rect view)
@@ -307,7 +365,7 @@ namespace X02Competition.Bootstrap
             var contentWidth = Mathf.Max(1, bounds.width - _panel.padding.horizontal - 18);
             GUILayout.BeginArea(bounds, _panel);
             // Very short Game views scroll the header too, preserving access to every control.
-            var scrollHeader = bounds.height < 520;
+            var scrollHeader = bounds.height < 600;
             if (scrollHeader) _informationScroll = GUILayout.BeginScrollView(_informationScroll, false, false);
             GUILayout.BeginVertical(GUILayout.Width(contentWidth));
             GUILayout.Label("运行信息", _title, GUILayout.MinWidth(0));
@@ -362,7 +420,7 @@ namespace X02Competition.Bootstrap
         void DrawInputControls(float contentWidth)
         {
             GUILayout.Label("语音输入", _section);
-            var stackActions = contentWidth < 240;
+            var stackActions = contentWidth < 280;
             if (!stackActions) GUILayout.BeginHorizontal();
             GUI.enabled = _runtime != null && _runtime.Input != null;
             var running = _runtime != null && _runtime.Input != null && _runtime.Input.IsRunning;
@@ -384,16 +442,21 @@ namespace X02Competition.Bootstrap
             GUILayout.Label("视角控制", _section);
             var cameras = Launcher != null ? Launcher.Cameras : null;
             GUI.enabled = cameras != null && cameras.Ready;
-            var columns = width >= 190 ? 2 : 1;
+            var columns = width >= 230 ? 2 : 1;
             for (var i = 0; i < CameraLabels.Length; i++)
             {
                 if (i % columns == 0) GUILayout.BeginHorizontal();
                 if (GUILayout.Button("F" + (i + 2) + " " + CameraLabels[i],
                     cameras != null && cameras.ViewIndex == i ? _selected : _button,
-                    GUILayout.Width(width / columns - 4), GUILayout.MinHeight(40)))
+                    GUILayout.Width(width / columns - 4), GUILayout.MinHeight(48)))
                     cameras.SetView(i);
                 if (i % columns == columns - 1 || i == CameraLabels.Length - 1) GUILayout.EndHorizontal();
             }
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("拉近 +", _button)) cameras.Zoom(1f);
+            if (GUILayout.Button("拉远 −", _button)) cameras.Zoom(-1f);
+            GUILayout.EndHorizontal();
+            if (GUILayout.Button("重置视角  Home", _button)) cameras.SetView(cameras.ViewIndex);
             GUI.enabled = true;
         }
 
@@ -435,14 +498,14 @@ namespace X02Competition.Bootstrap
 
         void DrawIndicator(string label, string value, Color signal, float width)
         {
-            var rect = GUILayoutUtility.GetRect(width, 58, GUILayout.Width(width), GUILayout.Height(58));
+            var rect = GUILayoutUtility.GetRect(width, 72, GUILayout.Width(width), GUILayout.Height(72));
             GUI.Box(rect, GUIContent.none, _card);
             var old = GUI.color;
             GUI.color = signal;
-            GUI.DrawTexture(new Rect(rect.x + 10, rect.y + 12, 10, 10), _statusDot);
+            GUI.DrawTexture(new Rect(rect.x + 12, rect.y + 15, 12, 12), _statusDot);
             GUI.color = old;
-            GUI.Label(new Rect(rect.x + 26, rect.y + 3, width - 32, 24), label, _muted);
-            GUI.Label(new Rect(rect.x + 9, rect.y + 28, width - 18, 26), value, _statusValue);
+            GUI.Label(new Rect(rect.x + 30, rect.y + 4, width - 38, 30), label, _muted);
+            GUI.Label(new Rect(rect.x + 11, rect.y + 38, width - 22, 30), value, _statusValue);
         }
 
         static void WrappedLabel(string text, GUIStyle style, float width)
@@ -472,6 +535,8 @@ namespace X02Competition.Bootstrap
         {
             GUILayout.Label("动作控制", _section);
             DrawSkillGroup("移动控制", MovementSkills, width);
+            WrappedLabel("W/S 前后 · A/D 转向 · Q/E 侧移\n松键减速停止，换向时先站稳。", _muted, width);
+            GUILayout.Space(10);
             DrawSkillGroup("手势动作", GestureSkills, width);
             DrawSkillGroup("表情切换", EmotionSkills, width);
         }
@@ -480,13 +545,13 @@ namespace X02Competition.Bootstrap
         {
             WrappedLabel(title, _muted, width);
             GUI.enabled = _runtime != null;
-            var columns = Mathf.Min(skills.Length, Mathf.Max(1, Mathf.FloorToInt(width / 100)));
+            var columns = Mathf.Min(skills.Length, Mathf.Max(1, Mathf.FloorToInt(width / 120)));
             for (var position = 0; position < skills.Length; position++)
             {
                 var i = skills[position];
                 if (position % columns == 0) GUILayout.BeginHorizontal();
                 var buttonWidth = position % columns == 0 && position == skills.Length - 1 ? width - 4 : width / columns - 4;
-                if (GUILayout.Button(SkillLabels[i], i == SkillLabels.Length - 1 ? _danger : _button, GUILayout.Width(buttonWidth), GUILayout.MinHeight(44)))
+                if (GUILayout.Button(SkillLabels[i], i == SkillLabels.Length - 1 ? _danger : _button, GUILayout.Width(buttonWidth), GUILayout.MinHeight(48)))
                 {
                     if (i < 2) TestSkill("gesture", SkillNames[i]);
                     else if (i < 7) TestSkill("emotion", SkillNames[i]);
@@ -509,12 +574,21 @@ namespace X02Competition.Bootstrap
         void EnsureStyles()
         {
             if (_panel != null) return;
-            _font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Arial" }, 16);
-            _body = TextStyle(16, Ink);
-            _muted = TextStyle(13, Muted);
-            _section = TextStyle(14, Ink, FontStyle.Bold);
-            _title = TextStyle(20, Ink, FontStyle.Bold);
-            _statusValue = TextStyle(14, Ink, FontStyle.Bold);
+            _font = Font.CreateDynamicFontFromOSFont(new[] { "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans CJK SC", "Arial" }, 20);
+            _body = TextStyle(20, Ink);
+            _muted = TextStyle(16, Muted);
+            _section = TextStyle(18, Ink, FontStyle.Bold);
+            _title = TextStyle(24, Ink, FontStyle.Bold);
+            _windowTitle = new GUIStyle(_title) { wordWrap = false, clipping = TextClipping.Clip };
+            _windowButton = new GUIStyle(GUI.skin.button) { border = new RectOffset(), padding = new RectOffset() };
+            _windowButton.normal.background = null;
+            _windowButton.hover.background = Surface(new Color32(210, 219, 205, 255));
+            _windowButton.active.background = Surface(new Color32(192, 205, 188, 255));
+            _windowButton.focused.background = _windowButton.hover.background;
+            _windowClose = new GUIStyle(_windowButton);
+            _windowClose.hover.background = Surface(new Color32(183, 59, 55, 255));
+            _windowClose.active.background = Surface(new Color32(151, 41, 38, 255));
+            _statusValue = TextStyle(18, Ink, FontStyle.Bold);
             _statusValue.padding = new RectOffset(2, 2, 0, 0);
             _statusValue.wordWrap = false;
             _statusValue.clipping = TextClipping.Clip;
@@ -525,8 +599,8 @@ namespace X02Competition.Bootstrap
             _card.normal.background = Surface(new Color32(239, 241, 235, 255));
             _button = new GUIStyle(GUI.skin.button)
             {
-                font = _font, fontSize = 14, fixedHeight = 0, wordWrap = true,
-                padding = new RectOffset(8, 8, 10, 10), margin = new RectOffset(2, 2, 4, 4),
+                font = _font, fontSize = 18, fixedHeight = 0, wordWrap = true,
+                padding = new RectOffset(10, 10, 12, 12), margin = new RectOffset(2, 2, 4, 4),
                 border = new RectOffset(8, 8, 8, 8), richText = false,
                 alignment = TextAnchor.MiddleCenter, clipping = TextClipping.Overflow,
                 contentOffset = Vector2.zero

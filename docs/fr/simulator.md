@@ -8,6 +8,12 @@ Au premier lancement, les ressources Unity sont extraites dans `%LOCALAPPDATA%\U
 
 ## Exécution
 
+Le lancement normal utilise une fenêtre de **1920×1080**, réduite et centrée dans la zone de travail disponible sur les petits écrans. La fenêtre reste redimensionnable, avec des textes, boutons et états plus grands. Les arguments explicites `-screen-width`, `-screen-height` ou de mode de fenêtre restent prioritaires.
+
+Le titre Windows et celui de l’interface sont **X2 养老仿真工作台**. La barre de titre native est masquée ; les boutons de réduction, d’agrandissement/restauration et de fermeture sont intégrés en haut à droite. Faites glisser le titre pour déplacer la fenêtre, double-cliquez pour l’agrandir/restaurer, ou tirez un bord pour la redimensionner.
+
+La barre de titre utilise l’icône de l’application et sépare le nom, le sélecteur jour/nuit et les commandes de fenêtre ; elle passe sur deux lignes dans une fenêtre étroite. **日间 / 夜间** change simultanément les couleurs de l’interface, l’éclairage, le ciel, le paysage de la fenêtre et les lampes intérieures. La nuit conserve un éclairage chaud et la lampe de lecture. La transition est progressive, le jour restaure les réglages d’origine et le choix est mémorisé au redémarrage.
+
 | Élément | Valeur |
 |---|---|
 | Système | Windows 10/11 x64, .NET Framework 4.x du système |
@@ -51,7 +57,11 @@ Appuyez sur **C** pour changer de vue, ou utilisez les boutons du panneau de com
 | F4 | Suivi latéral | Montre la marche, le déplacement et les rotations de côté |
 | F5 | Orbite libre | Maintenez le bouton droit dans la scène pour tourner ; utilisez la molette pour régler la distance |
 
-Chaque caméra utilise les dimensions de la vue de scène pour cadrer le robot entier sans déformation. Le glissement orbital doit commencer dans cette vue ; la molette n’agit qu’à l’intérieur. Faire défiler un panneau latéral ne zoome pas la scène. Les vues de suivi conservent les repères du sol et une petite zone de mouvement libre. Dans les petites fenêtres, les deux panneaux défilent indépendamment.
+Dans chaque vue, la molette zoome sur la scène et le glissement avec le bouton gauche ou central déplace le cadrage. Le bouton droit passe en orbite libre depuis l’orientation actuelle, sans devoir appuyer sur F5. Le glissement doit commencer dans la scène ; le défilement des panneaux latéraux ne modifie pas le zoom. **Home** ou « 重置视角 » rétablit la vue prédéfinie et le cadrage automatique du robot entier. Les boutons « 拉近 / 拉远 » règlent aussi la distance. Le zoom manuel permet d’observer les détails.
+
+**W/S** avance/recule, **A/D** tourne à gauche/droite et **Q/E** déplace latéralement le robot. Relâcher une touche déclenche une décélération ; un changement de direction attend un arrêt stable avant d’exécuter la touche encore maintenue. Les limites de commande sont de 0,8 m/s en avant, 0,4 m/s en arrière, 0,3 m/s latéralement et 0,6 rad/s en rotation ; la vitesse réelle dépend du modèle de marche.
+
+L’écran d’expression épouse la surface avant de la tête, avec des bords arrondis, des formes cyan douces, un clignement discret au repos et une bouche animée progressivement pendant la parole. Il suit les mouvements de la tête et conserve l’occlusion normale.
 
 ## Modification et compilation
 

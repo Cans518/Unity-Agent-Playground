@@ -8,6 +8,12 @@ On first launch, Unity resources are extracted under `%LOCALAPPDATA%\UnityPortab
 
 ## Runtime
 
+Normal desktop launches use a **1920×1080** window, reduced and centred within the available desktop area on smaller displays. The window remains resizable, with larger body text, buttons and status labels. Explicit `-screen-width`, `-screen-height` or window-mode arguments take precedence.
+
+The Windows title and interface heading are **X2 养老仿真工作台**. The native caption is hidden; the interface provides minimize, maximize/restore and close buttons at the top right. Drag the heading to move the window, double-click it to maximize/restore, or drag a window edge to resize.
+
+The title bar uses the application icon and groups the name, day/night selector and window controls, wrapping into two rows in narrow windows. **日间 / 夜间** switches the interface palette together with scene lighting, sky, window scenery and interior lamps. Night mode retains warm room and reading lights; lighting fades smoothly, daylight restores the original settings, and the selection is remembered across launches.
+
 | Item | Value |
 |---|---|
 | OS | Windows 10/11 x64, system .NET Framework 4.x |
@@ -51,7 +57,11 @@ Press **C** to cycle views, or use the camera buttons in the Operations panel:
 | F4 | Side follow | Shows gait, travel and turns from the side |
 | F5 | Free orbit | Hold the right mouse button over the scene to orbit; use the wheel to change distance |
 
-Every view uses the scene viewport's actual dimensions to frame the full robot without stretching. Orbit dragging must start inside the viewport, and scroll zoom only responds inside it; scrolling either side panel does not zoom the scene. Follow views retain ground references and a small movement dead zone. In small windows both panels retain independent scrolling.
+In every view, use the wheel over the scene to zoom in or out and drag with the left or middle mouse button to pan. Right-drag enters free orbit from the current heading, without requiring F5 first. Drags must begin inside the viewport; scrolling either side panel does not zoom the scene. **Home** or “重置视角” restores the current preset and automatic full-body framing. “拉近 / 拉远” buttons also adjust distance. Manual zoom allows close-up detail; follow views retain ground references and a small movement dead zone.
+
+**W/S** moves forward/backward, **A/D** turns left/right, and **Q/E** moves sideways. Releasing a key decelerates to a stop. Changing direction first waits for a stable stop, then executes the direction still held. Keyboard command limits are 0.8 m/s forward, 0.4 m/s backward, 0.3 m/s sideways and 0.6 rad/s turning; the gait policy determines actual velocity.
+
+The expression display follows the front surface of the head, with rounded edges, soft cyan artwork, subtle neutral blinking and smooth speech mouth motion. It rotates with the head and respects normal scene occlusion.
 
 ## Editing and building
 

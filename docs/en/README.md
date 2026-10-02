@@ -79,14 +79,14 @@ Commands below use Windows PowerShell and start at the repository root unless st
    ```
 
 3. Open the EXE and wait for the robot window. The first launch extracts resources under `%LOCALAPPDATA%\UnityPortable`; subsequent launches reuse the cache.
-4. Press **F1** to open the debug panel and test skills. Python and cloud keys are not required for these buttons.
+4. The debug workbench stays visible; test skills in its Operations panel. Python and cloud keys are not required for these buttons.
 
 **Option B: Unity sources**
 
 1. Install Unity Hub and Editor **2022.3.62f3c1**, as recorded in [ProjectVersion.txt](../../unity-agent-playground/ProjectSettings/ProjectVersion.txt). See the [Unity guide](unity.md) for installation.
 2. Choose **Add project from disk** in Hub and select the inner `unity-agent-playground/` directory containing `Assets/`, `Packages/` and `ProjectSettings/`.
 3. Wait for import and compilation, open `Assets/X02Competition/Scenes/scene.unity` and press **Play**.
-4. Focus the Game window and press **F1** to inspect status. Press Play again to stop.
+4. Inspect status in the persistent Game-window workbench; **F1** returns to Conversation. Press Play again to stop.
 
 Both methods listen on `127.0.0.1:9002` by default. Run one simulator at a time.
 
@@ -173,7 +173,7 @@ The model in `agent.py` chooses skills for spoken requests. The demo tests skill
 
 | Shortcut | Action |
 |---|---|
-| **F1** | Show or hide the Unity debug panel |
+| **F1** | Return the workbench to Conversation |
 | **C** | Cycle camera views |
 | **F2 / F3 / F4** | Overview / front follow / side follow |
 | **F5** | Free orbit; right-drag to rotate, mouse wheel to change distance |

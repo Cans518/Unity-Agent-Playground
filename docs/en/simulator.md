@@ -2,7 +2,7 @@
 
 [中文](../zh-CN/simulator.md) | **English** | [Français](../fr/simulator.md)
 
-The Windows simulator is distributed as a single EXE. It displays the robot and listens on `127.0.0.1:9002`. Press **F1** to test skills with the debug buttons. Voice conversations require the separate [Python agent](../../example/x2_agent/docs/en/README.md).
+The Windows simulator is distributed as a single EXE. It displays a persistent debug workbench and a separate scene viewport, and listens on `127.0.0.1:9002`. Test skills in the Operations panel. Voice conversations require the separate [Python agent](../../example/x2_agent/docs/en/README.md).
 
 On first launch, Unity resources are extracted under `%LOCALAPPDATA%\UnityPortable`; subsequent launches reuse the cache. The simulator runs without Unity or Python installed. Configure the agent's dependencies and credentials separately.
 
@@ -22,7 +22,7 @@ Keep the window open during voice tests. If minimizing it causes audio or networ
 
 1. Download the portable EXE and matching checksum from [GitHub Releases](https://github.com/AgiBot-Community/Unity-Agent-Playground/releases). Binaries are not included in the source repository. Unity and Python are not required just to run the simulator.
 2. For the console launcher, save the EXE locally as `exe/x2模拟器.exe`. Run `Get-FileHash -LiteralPath 'exe/x2模拟器.exe' -Algorithm SHA256` at the repository root and compare with the downloaded checksum. You can also launch the portable EXE from another directory.
-3. Open the EXE, wait for the robot window, then press **F1** to view status or test skills.
+3. Open the EXE, wait for the workbench, then inspect status or test skills in the Operations panel.
 4. To connect the example Agent, run from the repository root:
 
 ```powershell
@@ -34,13 +34,15 @@ python example/x2_agent/demo.py
 
 ## Camera views
 
-Press **F1** to open the minimal, light-themed Debug Hub: “对话” (Conversation) shows live transcripts and audio input controls; “操控” (Controls) contains camera, movement and expression buttons; “事件” (Events) shows the latest 48 events. When collapsed, the corner card contains only connection status and the panel shortcut.
+The light-themed Interaction Console (“交互控制台”) separates information, scene and operations into three columns. The Information panel (“运行信息”) shows client connection, audio input, dialogue processing and motion/gestures using lights plus text. Green means ready or active, amber means waiting or processing, and grey means idle, paused or unavailable. Agent errors and response timeouts produce an unread notice; opening Events acknowledges it without deleting the history.
+
+Conversation and Events in the left panel show transcripts and the latest 48 entries. The scene is in the centre. The always-visible Operations panel (“操作控制”) on the right contains audio input, camera, movement, gesture and expression controls. Both panels scroll independently; changing information tabs does not move the controls. **F1** returns to Conversation on the left. Narrow windows place both panels below the scene, stacking them vertically at smaller widths without overlap.
 
 The scene is a senior-care lounge with light oak flooring, a window-side reading area, armrest seating, tea tables and plants. The centre remains open for robot movement. Furniture is visual scenery without collision or automatic obstacle avoidance; assets are in `Assets/SceneEnvironment/CareLounge/`.
 
 The scene uses 1 Unity unit per metre, with the 1.3-metre robot as its scale reference. Chairs are 1.00 metre tall and the sofa is 0.95 metre tall; both seat surfaces are 0.46 metre high. Tea-table surfaces are 0.44 metre high. Heights are measured from the furniture base and include cushion or tabletop thickness.
 
-Press **C** to cycle views, or use the camera buttons in the Controls tab:
+Press **C** to cycle views, or use the camera buttons in the Operations panel:
 
 | Key | View | Behavior |
 |---|---|---|
@@ -49,7 +51,7 @@ Press **C** to cycle views, or use the camera buttons in the Controls tab:
 | F4 | Side follow | Shows gait, travel and turns from the side |
 | F5 | Free orbit | Hold the right mouse button over the scene to orbit; use the wheel to change distance |
 
-Every view frames the robot's full bounds and reserves space for the HUD. Orbit zoom cannot crop the robot. Follow views retain ground references and a small movement dead zone. Collapse the detailed panel with F1 for more viewing space in small windows.
+Every view uses the scene viewport's actual dimensions to frame the full robot without stretching. Orbit dragging must start inside the viewport, and scroll zoom only responds inside it; scrolling either side panel does not zoom the scene. Follow views retain ground references and a small movement dead zone. In small windows both panels retain independent scrolling.
 
 ## Editing and building
 

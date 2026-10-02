@@ -32,6 +32,7 @@ public static class DebugHudVerification
     }
 
     static T Read<T>(DebugHud hud, string name) => (T)typeof(DebugHud).GetField(name, PrivateInstance).GetValue(hud);
+    static string State(DebugHud hud, string name) => (string)typeof(DebugHud).GetProperty(name, PrivateInstance).GetValue(hud);
     static void Require(bool condition, string message)
     {
         if (!condition) throw new Exception(message);
@@ -57,15 +58,18 @@ public static class DebugHudVerification
             var hud = launcher.Hud;
             var runtime = launcher.Runtime;
             Require(hud != null && runtime != null, "Launcher did not create HUD/runtime.");
-            Require(!Read<bool>(hud, "_visible"), "HUD should initially be collapsed.");
+            Require(hud.isActiveAndEnabled && hud.SceneViewport.width < 1 && hud.SceneViewport.height < 1,
+                "Workbench must start active with a dedicated scene viewport.");
+            VerifyIndicators(launcher, hud);
 
             runtime.OnAgentAsrText("round-1", false, "你好");
-            Require(Read<string>(hud, "_asrText") == "你好", "ASR middle missing before Start / while collapsed.");
+            Require(Read<string>(hud, "_asrText") == "你好", "ASR middle missing before Start.");
+            typeof(DebugHud).GetField("_tab", PrivateInstance).SetValue(hud, 1);
             runtime.OnAgentAsrText("round-1", true, "你好，机器人");
             runtime.OnAgentLlmDelta("round-1", "item", "你好，");
             runtime.OnAgentLlmDelta("round-1", "item", "我在。");
             Require(Read<string>(hud, "_asrText") == "你好，机器人", "ASR final missing.");
-            Require(Read<string>(hud, "_llmText") == "你好，我在。", "LLM streaming chunks not accumulated.");
+            Require(Read<string>(hud, "_llmText") == "你好，我在。", "LLM streaming chunks not accumulated on the events tab.");
 
             hud.Initialize(launcher);
             hud.Initialize(launcher);
@@ -118,7 +122,7 @@ public static class DebugHudVerification
                 "Empty ASR result left a stale pending HUD state.");
             UnityEngine.Object.DestroyImmediate(hud);
             next.OnAgentLlmDelta("after-destroy", "item", "safe");
-            Debug.Log("DEBUG_HUD_VERIFICATION_PASSED: lifecycle, ASR, LLM, hidden updates, deduplication, re-enable, disconnect, history bounds, replacement and destruction.");
+            Debug.Log("DEBUG_HUD_VERIFICATION_PASSED: live status indicators, error acknowledgement, persistent workbench, ASR, LLM, background tab updates, deduplication, re-enable, disconnect, history bounds, replacement and destruction.");
         }
         catch (Exception error)
         {
@@ -131,6 +135,90 @@ public static class DebugHudVerification
             if (replacement != null) UnityEngine.Object.DestroyImmediate(replacement);
             EditorApplication.Exit(exitCode);
         }
+    }
+
+    static void VerifyIndicators(CompetitionLauncher launcher, DebugHud hud)
+    {
+        var runtime = launcher.Runtime;
+        var previousInput = runtime.Input;
+        var previousMotion = LocomotionRegistry.Agent;
+        var input = new IndicatorInput();
+        try
+        {
+            Require(State(hud, "ConnectionState") == "待连接" && State(hud, "InputState") == "已暂停",
+                "Disconnected/paused indicators are incorrect.");
+            Require(State(hud, "ActionState") == "未就绪", "A scene without a robot was incorrectly reported ready for actions.");
+            runtime.Input = input;
+            input.Begin();
+            Require(State(hud, "InputState") == "输入就绪", "Running input without a connection was mislabeled as listening.");
+            runtime.Bind(launcher.Server);
+            Require(State(hud, "ConnectionState") == "已连接" && State(hud, "InputState") == "待语音接入",
+                "Connection or missing-audio-owner indication is incorrect.");
+            runtime.OnAgentLlmDelta("indicator-round", "reply", "indicator fixture");
+            Require(State(hud, "DialogueState") == "处理中" && State(hud, "InputState") == "暂缓收音",
+                "Response indicator mismatch: dialogue=" + State(hud, "DialogueState") + ", input=" + State(hud, "InputState") +
+                ", pending=" + runtime.ResponsePending + ", streaming=" + runtime.Tts.IsStreamingActive +
+                ", playing=" + runtime.Tts.Source.isPlaying);
+            runtime.OnAgentTtsDelta("indicator-round", "audio", new byte[2]);
+            Require(State(hud, "DialogueState") == "音频缓冲", "A buffered sample was incorrectly labeled as audible playback.");
+            runtime.OnAgentInterrupt("indicator-round", "test", "");
+            Require(State(hud, "DialogueState") == "待机", "Interrupt did not clear the active dialogue indication.");
+
+            LocomotionRegistry.Agent = new IndicatorMotion(launcher.transform);
+            launcher.Loco.Walk(1, null);
+            Require(State(hud, "ActionState") == "执行中", "Movement was not reflected by the action light.");
+            launcher.Loco.Stop();
+            Require(State(hud, "ActionState") == "执行中", "Settling after stop was prematurely reported idle.");
+            typeof(LocomotionCommander).GetMethod("FixedUpdate", PrivateInstance).Invoke(launcher.Loco, null);
+            Require(State(hud, "ActionState") == "待命", "Settled movement stayed active in the indicator.");
+
+            var select = typeof(DebugHud).GetMethod("SelectTab", PrivateInstance);
+            select.Invoke(hud, new object[] { 0 });
+            typeof(DebugHud).GetMethod("OnSkillState", PrivateInstance).Invoke(hud, new object[] { "walk", "failed" });
+            Require(Read<int>(hud, "_unreadErrors") == 0, "Cancelled/replaced skills were misreported as unread faults.");
+            runtime.OnAgentError("indicator-error", 400, "indicator fixture");
+            Require(Read<int>(hud, "_unreadErrors") == 1, "Agent error did not create an unread notice.");
+            var eventCount = Read<int>(hud, "_eventCount");
+            typeof(DebugHud).GetField("_operationsScroll", PrivateInstance).SetValue(hud, new Vector2(0, 73));
+            select.Invoke(hud, new object[] { 1 });
+            Require(Read<int>(hud, "_unreadErrors") == 0 && Read<int>(hud, "_eventCount") == eventCount,
+                "Acknowledging errors changed event history or left the notice active.");
+            Require(Read<Vector2>(hud, "_operationsScroll").y == 73, "Information navigation reset the operations column.");
+            select.Invoke(hud, new object[] { 0 });
+            Require(Read<Vector2>(hud, "_operationsScroll").y == 73, "Returning to dialogue reset the operations column.");
+            runtime.OnAgentDisconnected();
+            Require(State(hud, "ConnectionState") == "待连接", "Disconnected light retained connected state.");
+            input.End();
+            Require(State(hud, "InputState") == "已暂停", "Paused input retained an active indicator.");
+        }
+        finally
+        {
+            runtime.Tts.Stop();
+            runtime.Input = previousInput;
+            LocomotionRegistry.Agent = previousMotion;
+        }
+    }
+
+    sealed class IndicatorInput : IAudioInputSource
+    {
+        public bool IsRunning { get; private set; }
+        public void Begin() { IsRunning = true; }
+        public void End() { IsRunning = false; }
+        public void DiscardPending() { }
+        public bool TryReadFrame(out float[] frame) { frame = null; return false; }
+    }
+
+    sealed class IndicatorMotion : ILocomotionAgent
+    {
+        public IndicatorMotion(Transform root) { Root = root; }
+        public Transform Root { get; }
+        public float Vr { get; set; }
+        public float Vd { get; set; }
+        public float Wr { get; set; }
+        public bool IsSupportPhase() => true;
+        public bool SettleAtSupportPhase() => true;
+        public bool IsSettled() => true;
+        public void SetExternalCommand(bool active) { }
     }
 }
 #endif

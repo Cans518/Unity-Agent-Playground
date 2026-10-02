@@ -21,9 +21,9 @@
 
 若出现 “No projects found. Select a folder that contains Unity projects.”，说明进入了批量 Import projects 扫描入口；请返回 Projects → Add → Add project from disk 直接添加本目录。工程根目录应同时包含 `Assets/`、`Packages/` 和 `ProjectSettings/`。
 
-打开 `Assets/X02Competition/Scenes/scene.unity`，点击 Play；F1 显示调试面板。机器人网关可独立运行，语音对话需要另行运行兼容的 Agent 客户端。
+打开 `Assets/X02Competition/Scenes/scene.unity`，点击 Play；调试台常驻在独立场景视口外侧，F1 返回“对话”页。机器人网关可独立运行，语音对话需要另行运行兼容的 Agent 客户端。
 
-运行前关闭其他模拟器，避免争用 `127.0.0.1:9002`；再次点击 Play 停止。首次验证可先使用 F1 面板的技能按钮，再连接 Agent。
+运行前关闭其他模拟器，避免争用 `127.0.0.1:9002`；再次点击 Play 停止。首次验证可先使用调试台“操作控制”栏的技能按钮，再连接 Agent。
 
 Git 管理的工程内容包括 `Assets/`（含 `.meta`）、`Packages/`、`ProjectSettings/`、本 README 和 [`.gitignore`](.gitignore)。ML-Agents 和 URDF Importer 两个随附源码包位于 `Packages/com.unity.*`，由 Unity 自动识别为嵌入式包，不需要另行安装。
 
@@ -52,11 +52,11 @@ This directory is a standalone Unity project for **2022.3.62f3c1**. Copy the ent
 
 If Hub says “No projects found. Select a folder that contains Unity projects.”, you used the bulk Import projects entry. Return to Projects → Add → Add project from disk and select this directory, containing `Assets/`, `Packages/` and `ProjectSettings/`.
 
-Open `Assets/X02Competition/Scenes/scene.unity` and press Play; F1 opens the debug panel. Voice conversations require a separate compatible Agent client. Git-managed project files include `Assets/` with its `.meta` files, `Packages/`, `ProjectSettings/`, this README and [`.gitignore`](.gitignore). The two bundled source packages, ML-Agents and URDF Importer, are embedded under `Packages/` and are discovered automatically.
+Open `Assets/X02Competition/Scenes/scene.unity` and press Play; the workbench stays outside a separate scene viewport, and F1 returns to Conversation. Voice conversations require a separate compatible Agent client. Git-managed project files include `Assets/` with its `.meta` files, `Packages/`, `ProjectSettings/`, this README and [`.gitignore`](.gitignore). The two bundled source packages, ML-Agents and URDF Importer, are embedded under `Packages/` and are discovered automatically.
 
 **C** cycles cameras: **F2** overview, **F3** front follow (default), **F4** side follow, **F5** orbit (right-drag and scroll to zoom).
 
-Close other simulators to avoid conflicts on `127.0.0.1:9002`; press Play again to stop. For an initial check, test skills with the F1 buttons before connecting an agent.
+Close other simulators to avoid conflicts on `127.0.0.1:9002`; press Play again to stop. For an initial check, test skills in the workbench Operations panel before connecting an agent.
 
 ### Build and choose modules
 
@@ -81,11 +81,11 @@ Ce dossier est un projet Unity autonome pour **2022.3.62f3c1**. Copiez le dossie
 
 Si Hub affiche « No projects found. Select a folder that contains Unity projects. », vous avez utilisé Import projects. Revenez à Projects → Add → Add project from disk et sélectionnez ce dossier contenant `Assets/`, `Packages/` et `ProjectSettings/`.
 
-Ouvrez `Assets/X02Competition/Scenes/scene.unity` puis cliquez sur Play ; F1 affiche le panneau de débogage. Les conversations vocales nécessitent un client Agent compatible distinct. Le contenu versionné comprend `Assets/` avec ses fichiers `.meta`, `Packages/`, `ProjectSettings/`, ce README et [`.gitignore`](.gitignore). Les deux paquets sources fournis, ML-Agents et URDF Importer, sont intégrés dans `Packages/` et détectés automatiquement.
+Ouvrez `Assets/X02Competition/Scenes/scene.unity` puis cliquez sur Play ; le panneau reste à côté de la vue de scène séparée et F1 revient à Conversation. Les conversations vocales nécessitent un client Agent compatible distinct. Le contenu versionné comprend `Assets/` avec ses fichiers `.meta`, `Packages/`, `ProjectSettings/`, ce README et [`.gitignore`](.gitignore). Les deux paquets sources fournis, ML-Agents et URDF Importer, sont intégrés dans `Packages/` et détectés automatiquement.
 
 **C** parcourt les caméras : **F2** vue générale, **F3** suivi frontal (par défaut), **F4** suivi latéral, **F5** vue orbitale (glisser avec le bouton droit et zoomer avec la molette).
 
-Fermez les autres simulateurs pour éviter un conflit sur `127.0.0.1:9002` ; cliquez de nouveau sur Play pour arrêter. Commencez par tester les actions avec les boutons F1, puis connectez un agent.
+Fermez les autres simulateurs pour éviter un conflit sur `127.0.0.1:9002` ; cliquez de nouveau sur Play pour arrêter. Commencez par tester les actions dans le panneau de commandes, puis connectez un agent.
 
 ### Compiler et choisir les modules
 

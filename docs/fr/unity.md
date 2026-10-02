@@ -61,7 +61,7 @@ Unity-Agent-Playground/          Dépôt
 ## Exécuter la scène et connecter un Agent
 
 1. Ouvrez `Assets/X02Competition/Scenes/scene.unity` depuis le panneau Project. Corrigez les erreurs rouges dans Window → General → Console avant de passer en mode Play.
-2. Cliquez sur **Play**, activez la fenêtre Game et appuyez sur **F1** pour afficher le panneau de débogage. La passerelle écoute sur `127.0.0.1:9002`. Fermez l’EXE portable avant de lancer la scène dans l’éditeur pour éviter un conflit de port.
+2. Cliquez sur **Play** pour afficher le panneau permanent et la vue de scène séparée dans Game ; **F1** revient à Conversation. La passerelle écoute sur `127.0.0.1:9002`. Fermez l’EXE portable avant de lancer la scène dans l’éditeur pour éviter un conflit de port.
 3. Pour tester la connexion, ouvrez un autre terminal à la racine du dépôt :
 
 ```powershell
@@ -73,7 +73,7 @@ La démo ne nécessite aucune clé cloud. Pour les conversations vocales, suivez
 
 `state=online` dans le terminal Agent confirme la connexion. Cliquez de nouveau sur Play pour arrêter la scène et utilisez Ctrl+C pour arrêter l’agent. Les modifications des sources ne mettent pas automatiquement à jour l’EXE portable.
 
-**C** change de vue ; **F2** sélectionne la vue générale, **F3** le suivi de face, **F4** le suivi latéral et **F5** l’orbite libre. En orbite, maintenez le bouton droit dans la scène pour tourner et utilisez la molette pour régler la distance. Toutes les vues cadrent le robot entier. Le panneau F1 propose aussi des boutons de sélection.
+**C** change de vue ; **F2** sélectionne la vue générale, **F3** le suivi de face, **F4** le suivi latéral et **F5** l’orbite libre. En orbite, maintenez le bouton droit dans la vue de scène pour tourner et utilisez la molette pour régler la distance. Toutes les vues cadrent le robot entier. Les boutons de sélection se trouvent dans le panneau de commandes à droite.
 
 ## Dépannage
 

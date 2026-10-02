@@ -79,14 +79,14 @@ Les commandes suivantes utilisent Windows PowerShell depuis la racine du dépôt
    ```
 
 3. Lancez l’EXE et attendez la fenêtre du robot. Le premier lancement extrait les ressources dans `%LOCALAPPDATA%\UnityPortable` ; les suivants réutilisent le cache.
-4. **F1** ouvre le panneau de débogage pour tester les actions. Ces boutons ne nécessitent ni Python ni clés cloud.
+4. Le panneau de débogage reste visible ; testez les actions dans le panneau de commandes. Ces boutons ne nécessitent ni Python ni clés cloud.
 
 **Option B : sources Unity**
 
 1. Installez Unity Hub et l’éditeur **2022.3.62f3c1**, indiqué dans [ProjectVersion.txt](../../unity-agent-playground/ProjectSettings/ProjectVersion.txt). Consultez le [guide Unity](unity.md) pour l’installation.
 2. Dans Hub, choisissez **Add project from disk** et sélectionnez le dossier intérieur `unity-agent-playground/`, contenant `Assets/`, `Packages/` et `ProjectSettings/`.
 3. Attendez l’import et la compilation, ouvrez `Assets/X02Competition/Scenes/scene.unity` et cliquez sur **Play**.
-4. Activez la fenêtre Game et appuyez sur **F1** pour consulter l’état. Cliquez de nouveau sur Play pour arrêter.
+4. Consultez l’état dans le panneau permanent de la fenêtre Game ; **F1** revient à Conversation. Cliquez de nouveau sur Play pour arrêter.
 
 Les deux méthodes écoutent sur `127.0.0.1:9002` par défaut. Exécutez un seul simulateur à la fois.
 
@@ -173,7 +173,7 @@ Le modèle dans `agent.py` choisit les actions des demandes vocales. La démo te
 
 | Raccourci | Fonction |
 |---|---|
-| **F1** | Afficher ou masquer le panneau Unity |
+| **F1** | Revenir à l’onglet Conversation |
 | **C** | Changer de caméra |
 | **F2 / F3 / F4** | Vue générale / suivi frontal / suivi latéral |
 | **F5** | Orbite libre ; bouton droit pour tourner, molette pour la distance |

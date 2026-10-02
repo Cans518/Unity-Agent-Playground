@@ -79,14 +79,14 @@ cd Unity-Agent-Playground
    ```
 
 3. 双击 EXE，等待机器人窗口出现。首次运行会将资源解压到 `%LOCALAPPDATA%\UnityPortable`，后续启动复用缓存。
-4. 按 **F1** 打开调试面板，用技能按钮测试动作。此时无需 Python 或云服务密钥。
+4. 调试台默认常驻，在“操作控制”栏用技能按钮测试动作。此时无需 Python 或云服务密钥。
 
 **方式 B：Unity 源码**
 
 1. 安装 Unity Hub 和 **2022.3.62f3c1** 编辑器，版本记录见 [ProjectVersion.txt](unity-agent-playground/ProjectSettings/ProjectVersion.txt)。下载与安装步骤见 [Unity 工程指南](docs/zh-CN/unity.md)。
 2. 在 Hub 中选择 **Add project from disk**，添加内层 `unity-agent-playground/`，该目录包含 `Assets/`、`Packages/` 和 `ProjectSettings/`。
 3. 等待依赖导入与编译，打开 `Assets/X02Competition/Scenes/scene.unity`，点击 **Play**。
-4. 点击 Game 窗口后按 **F1** 查看状态；再次点击 Play 可停止场景。
+4. 在 Game 窗口的常驻调试台查看状态，**F1** 返回“对话”页；再次点击 Play 可停止场景。
 
 两种方式默认监听 `127.0.0.1:9002`，同一时间只运行一个模拟器。
 
@@ -173,7 +173,7 @@ python demo.py --skill gesture/wave_hands
 
 | 快捷键 | 操作 |
 |---|---|
-| **F1** | 显示或隐藏 Unity 调试面板 |
+| **F1** | 调试台返回“对话”页 |
 | **C** | 轮换视角 |
 | **F2 / F3 / F4** | 全景 / 正面跟随 / 侧面跟随 |
 | **F5** | 自由环绕；右键拖动旋转，滚轮调节距离 |

@@ -61,7 +61,7 @@ la diffusion des journaux et le transfert après déconnexion.
 
 Effectuez la validation manuelle en deux étapes :
 
-1. **Intégration locale :** lancez un simulateur et connectez `demo.py`. Vérifiez `state=online`, les sous-titres et la lecture audio, puis testez les actions dans le panneau F1.
+1. **Intégration locale :** lancez un simulateur et connectez `demo.py`. Vérifiez `state=online`, les sous-titres et la lecture audio, puis testez les actions dans le panneau de commandes à droite.
 2. **Voix et services cloud :** arrêtez la démo, configurez les clés et lancez `agent.py`. Après l’accueil, enchaînez plusieurs tours. Vérifiez à chaque fois le texte ASR, la réponse LLM, le TTS et la reprise de l’écoute, puis testez les actions, l’interruption explicite et la reconnexion. Un nouvel enregistrement ne doit pas remplacer un tour dont la réponse est encore attendue.
 
 Notez le modèle, les ressources vocales, les résultats et les délais par étape. Distinguez l’enregistrement et la détection du silence du traitement cloud ; une mesure isolée ne garantit pas les performances.

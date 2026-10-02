@@ -6,18 +6,20 @@ using X02Competition.Robot;
 namespace X02Competition.Bootstrap
 {
     /// <summary>
-    /// 调试面板 + 字幕（OnGUI，录视频时字幕直接出镜）。
+    /// 常驻调试工作台 + 独立场景视口（OnGUI）。
     /// 显示：连接状态 / ASR 与 LLM 字幕 / 技能触发 / 错误；按钮：麦克风开合、重放语料。
     /// </summary>
     public class DebugHud : MonoBehaviour
     {
         public CompetitionLauncher Launcher;
 
-        [Tooltip("显示/隐藏面板快捷键（录屏时可隐藏调试 UI）")]
-        public KeyCode ToggleKey = KeyCode.F1;
+        [Tooltip("返回对话页快捷键")]
+        public KeyCode ConversationKey = KeyCode.F1;
 
         const int MaxLines = 48;
-        static readonly string[] Tabs = { "对话", "操控", "事件" };
+        const int EventsTab = 1;
+        static readonly string[] Tabs = { "对话", "事件" };
+        static readonly string[] CameraLabels = { "全景", "正面", "侧面", "环绕" };
         readonly List<string> _lines = new List<string>();
         readonly List<Texture2D> _textures = new List<Texture2D>();
         VirtualRobotRuntime _runtime;
@@ -28,21 +30,20 @@ namespace X02Competition.Bootstrap
         int _tab;
         float _lastActivity = -1f;
         int _eventCount;
-        Vector2 _scroll;
-        Vector2 _compactScroll;
-        Rect _guiBounds;
+        int _unreadErrors;
+        Vector2 _informationScroll;
+        Vector2 _operationsScroll;
         static float UiScale => Mathf.Clamp(Mathf.Min(Screen.width / 1920f, Screen.height / 1080f), 1f, 1.35f);
-        public float OccludedWidthFraction => (_visible ? ConsoleBounds(Screen.width / UiScale, Screen.height / UiScale).xMax :
-            12 + Mathf.Min(280, Mathf.Max(1, Screen.width / UiScale - 24))) * UiScale / Mathf.Max(1, Screen.width);
-        public bool PointerOverHud => _guiBounds.Contains(new Vector2(Input.mousePosition.x / UiScale,
-            (Screen.height - Input.mousePosition.y) / UiScale));
-        GUIStyle _panel, _card, _title, _body, _muted, _section, _button, _badge, _selected, _primary, _danger;
+        public Rect SceneViewport => WorkbenchLayout.Calculate(Screen.width / UiScale, Screen.height / UiScale).CameraViewport;
+        GUIStyle _panel, _card, _title, _body, _muted, _section, _button, _selected, _primary, _danger, _statusValue;
+        Texture2D _statusDot;
         Font _font;
         static readonly Color Ink = new Color32(43, 52, 47, 255);
         static readonly Color Muted = new Color32(99, 108, 101, 255);
         static readonly Color Accent = new Color32(57, 91, 71, 255);
-        static readonly Color Warning = new Color32(123, 91, 46, 255);
-        bool _visible = false;   // 默认隐藏（演示/录屏干净），F1 呼出
+        static readonly Color SignalReady = new Color32(61, 130, 86, 255);
+        static readonly Color SignalWaiting = new Color32(183, 128, 43, 255);
+        static readonly Color SignalOff = new Color32(113, 122, 113, 255);
 
         // AddComponent invokes Awake/OnEnable before the caller assigns Launcher.
         // Explicit initialization also works before Start and the first gateway event.
@@ -76,7 +77,7 @@ namespace X02Competition.Bootstrap
             _runtime.RecordingCommitted += OnRecordingCommitted;
             _runtime.TtsUpdated += Touch;
             _runtime.ResponseTimedOut += OnResponseTimedOut;
-            Push("调试面板已就绪 · 正在接收实时事件");
+            Push("交互控制台已就绪 · 正在接收实时事件");
         }
 
         void UnbindRuntime()
@@ -126,6 +127,7 @@ namespace X02Competition.Bootstrap
         void OnError(int code, string message)
         {
             if (code == 3101 || code == 3102) _asrPhase = "本轮识别未完成";
+            if (_tab != EventsTab) _unreadErrors++;
             Push("Agent 错误 · " + code + " · " + message);
         }
         void OnRecordingStarted()
@@ -140,6 +142,7 @@ namespace X02Competition.Bootstrap
         {
             _asrPhase = "等待语音";
             _replyStarted = false;
+            if (_tab != EventsTab) _unreadErrors++;
             Push("本轮回复超时 · 已恢复聆听");
         }
         void OnConnected() { _replyStarted = false; _asrPhase = "等待语音"; Push("Agent 已连接 · 可以开始对话"); }
@@ -170,24 +173,46 @@ namespace X02Competition.Bootstrap
         void Update()
         {
             BindRuntime();
-            if (Input.GetKeyDown(ToggleKey)) _visible = !_visible;
+            if (Input.GetKeyDown(ConversationKey)) SelectTab(0);
         }
 
-        string Connection => _runtime == null ? "正在初始化" : _runtime.Port != null ? "Agent 已连接" : "等待 Agent 连接";
-        bool IsSpeaking => _runtime != null && _runtime.Tts != null && _runtime.Tts.IsStreamingActive;
+        void SelectTab(int tab)
+        {
+            _tab = Mathf.Clamp(tab, 0, Tabs.Length - 1);
+            _informationScroll = Vector2.zero;
+            if (_tab == EventsTab) _unreadErrors = 0;
+        }
 
+        bool HasConnection => _runtime != null && _runtime.Port != null;
+        bool IsAudioActive => _runtime != null && _runtime.Tts != null && _runtime.Tts.IsStreamingActive;
+        bool IsSpeaking => IsAudioActive && _runtime.Tts.Source != null &&
+            _runtime.Tts.Source.clip != null && _runtime.Tts.Source.isPlaying;
+        bool InputRunning => _runtime != null && _runtime.Input != null && _runtime.Input.IsRunning;
+        bool InputGated => _runtime != null && (_runtime.ResponsePending || IsAudioActive);
+        bool WaitingForAudioOwner => HasConnection && Launcher != null &&
+            ReferenceEquals(_runtime.Port, Launcher.Server) && Launcher.Server.AudioOwner == null;
+        bool ActionActive => _runtime != null && _runtime.Router != null &&
+            ((_runtime.Router.Gestures != null && _runtime.Router.Gestures.IsPlaying) ||
+             (_runtime.Router.Loco != null && _runtime.Router.Loco.IsBusy));
+        bool ActionReady => _runtime != null && _runtime.Router != null &&
+            ((_runtime.Router.Gestures != null && _runtime.Router.Gestures.isActiveAndEnabled) ||
+             (_runtime.Router.Loco != null && _runtime.Router.Loco.isActiveAndEnabled && LocomotionRegistry.Available));
+        string ConnectionState => _runtime == null ? "初始化" : HasConnection ? "已连接" : "待连接";
         string InputState
         {
             get
             {
-                if (_runtime == null || _runtime.Input == null) return "输入未就绪";
-                if (!_runtime.Input.IsRunning) return "输入已暂停";
-                if (_runtime.Port == null) return "输入就绪";
-                if (IsSpeaking) return "机器人播报中";
-                if (_runtime.ResponsePending) return "等待机器人回复";
-                return _runtime.Vad.InSpeech ? "正在收音" : "正在聆听";
+                if (_runtime == null || _runtime.Input == null) return "未就绪";
+                if (!InputRunning) return "已暂停";
+                if (InputGated) return "暂缓收音";
+                if (!HasConnection) return "输入就绪";
+                if (WaitingForAudioOwner) return "待语音接入";
+                return _runtime.Vad.InSpeech ? "收音中" : "聆听中";
             }
         }
+        string DialogueState => _runtime == null ? "未就绪" : IsSpeaking ? "播报中" :
+            IsAudioActive ? "音频缓冲" : _runtime.ResponsePending ? "处理中" : HasConnection ? "待机" : "待连接";
+        string ActionState => !ActionReady ? "未就绪" : ActionActive ? "执行中" : "待命";
 
         string Guidance
         {
@@ -195,11 +220,12 @@ namespace X02Competition.Bootstrap
             {
                 if (_runtime == null) return "正在准备对话环境，请稍候。";
                 if (_runtime.Port == null) return "请先启动 Agent。\n连接后，即可开始对话。";
-                if (_runtime.Input == null || !_runtime.Input.IsRunning) return "打开调试面板并点击“开始输入”，继续语音对话。";
                 if (IsSpeaking) return "机器人正在回答，播报结束后会自动恢复聆听。";
+                if (IsAudioActive) return "正在接收语音，准备播报。";
                 if (_runtime.ResponsePending) return "正在识别并生成回复，请稍候；回答结束后会自动恢复聆听。";
+                if (_runtime.Input == null || !_runtime.Input.IsRunning) return "点击“开始输入”，继续语音对话。";
                 if (Launcher != null && Launcher.Mode == CompetitionLauncher.InputMode.TestClip)
-                    return "当前使用测试语料；可在调试面板中重放。";
+                    return "当前使用测试语料；可在输入控制区重放。";
                 return "试着说：“你好，介绍一下自己” 或 “向我挥挥手”。";
             }
         }
@@ -218,8 +244,12 @@ namespace X02Competition.Bootstrap
             GUI.color = GUI.backgroundColor = GUI.contentColor = Color.white;
             try
             {
-                if (_visible) DrawConsole(Screen.width / scale, Screen.height / scale);
-                else DrawCompact(Screen.width / scale, Screen.height / scale);
+                var width = Screen.width / scale;
+                var height = Screen.height / scale;
+                var layout = WorkbenchLayout.Calculate(width, height);
+                DrawWorkspace(layout, width, height);
+                DrawInformation(layout.Information);
+                DrawOperations(layout.Operations);
             }
             finally
             {
@@ -231,75 +261,72 @@ namespace X02Competition.Bootstrap
             }
         }
 
-        void DrawCompact(float width, float height)
+        void DrawWorkspace(WorkbenchLayout layout, float width, float height)
         {
-            // One corner card leaves the centre and bottom of the scene unobstructed.
-            var cardWidth = Mathf.Min(280, Mathf.Max(1, width - 24));
-            var contentWidth = Mathf.Max(1, cardWidth - _panel.padding.horizontal - 18);
-            var status = Connection + "  /  " + InputState;
-            var statusHeight = _muted.CalcHeight(new GUIContent(status), contentWidth);
-            var cardHeight = Mathf.Min(height - 24, 128 + statusHeight);
-            _guiBounds = new Rect(12, 12, cardWidth, Mathf.Max(1, cardHeight));
-            GUILayout.BeginArea(_guiBounds, _panel);
-            _compactScroll = GUILayout.BeginScrollView(_compactScroll, false, false);
-            GUILayout.BeginVertical(GUILayout.Width(contentWidth));
-            GUILayout.Label("X2  陪伴助手", _title);
-            WrappedLabel(status, _muted, contentWidth);
-            if (GUILayout.Button("打开面板   " + ToggleKey, _button, GUILayout.Width(Mathf.Max(1, contentWidth - 4)))) _visible = true;
-            GUILayout.EndVertical();
-            GUILayout.EndScrollView();
-            GUILayout.EndArea();
+            var view = layout.SceneView;
+            var background = new Color32(227, 232, 224, 255);
+            // Paint only outside the rendered viewport, including uncovered screen edges.
+            Fill(new Rect(0, 0, width, view.y), background);
+            Fill(new Rect(0, view.yMax, width, height - view.yMax), background);
+            Fill(new Rect(0, view.y, view.x, view.height), background);
+            Fill(new Rect(view.xMax, view.y, width - view.xMax, view.height), background);
+            GUI.Label(layout.Header, "X2  交互控制台", _title);
+            var window = layout.SceneWindow;
+            var surface = new Color32(250, 249, 245, 255);
+            Fill(new Rect(window.x, window.y, window.width, view.y - window.y), surface);
+            Fill(new Rect(window.x, view.yMax, window.width, window.yMax - view.yMax), surface);
+            Fill(new Rect(window.x, view.y, view.x - window.x, view.height), surface);
+            Fill(new Rect(view.xMax, view.y, window.xMax - view.xMax, view.height), surface);
+            DrawSceneHeader(window, view);
+            if (window.yMax - view.yMax >= 22)
+                GUI.Label(new Rect(view.x + 6, view.yMax + 2, view.width - 12, window.yMax - view.yMax - 2),
+                    Launcher != null && Launcher.Cameras != null && Launcher.Cameras.ViewIndex == 3
+                        ? "视口内右键拖动环绕 · 滚轮缩放" : "C 轮换视角 · F2–F5 直达", _muted);
         }
 
-        // Logical pixels after DPI scaling. A normal desktop console stays near
-        // one third of the viewport; narrow windows trade width for readable text.
-        internal static Rect ConsoleBounds(float width, float height)
+        void DrawSceneHeader(Rect window, Rect view)
         {
-            var panelWidth = Mathf.Min(Mathf.Clamp(width * 0.28f, 320, 380), Mathf.Max(1, width - 24));
-            return new Rect(12, 12, panelWidth, Mathf.Max(1, height - 24));
+            var toolbarHeight = view.y - window.y;
+            if (toolbarHeight < 30) return;
+            var cameras = Launcher != null ? Launcher.Cameras : null;
+            var label = cameras != null && cameras.Ready ? "场景展示 · " + RobotCameraRig.ViewNames[cameras.ViewIndex] : "场景展示";
+            GUI.Label(new Rect(window.x + 14, window.y + 8, window.width - 28, toolbarHeight - 10), label, _section);
         }
 
-        void DrawConsole(float width, float height)
+        static void Fill(Rect rect, Color color)
         {
-            var bounds = ConsoleBounds(width, height);
-            _guiBounds = bounds;
+            if (rect.width <= 0 || rect.height <= 0) return;
+            var old = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(rect, Texture2D.whiteTexture);
+            GUI.color = old;
+        }
+
+        void DrawInformation(Rect bounds)
+        {
             var contentWidth = Mathf.Max(1, bounds.width - _panel.padding.horizontal - 18);
             GUILayout.BeginArea(bounds, _panel);
             // Very short Game views scroll the header too, preserving access to every control.
-            var scrollHeader = bounds.height < 360;
-            if (scrollHeader) _scroll = GUILayout.BeginScrollView(_scroll, false, false);
+            var scrollHeader = bounds.height < 520;
+            if (scrollHeader) _informationScroll = GUILayout.BeginScrollView(_informationScroll, false, false);
             GUILayout.BeginVertical(GUILayout.Width(contentWidth));
-            var stackedHeader = contentWidth < 240;
-            if (!stackedHeader) GUILayout.BeginHorizontal();
-            GUILayout.Label("Debug Hub", _title, GUILayout.MinWidth(0));
-            if (GUILayout.Button(ToggleKey + " 收起", _button, GUILayout.Width(stackedHeader ? Mathf.Max(1, contentWidth - 4) : 88))) _visible = false;
-            if (!stackedHeader) GUILayout.EndHorizontal();
+            GUILayout.Label("运行信息", _title, GUILayout.MinWidth(0));
             DrawStatus(contentWidth);
             GUILayout.Space(8);
             GUILayout.BeginHorizontal();
             for (var i = 0; i < Tabs.Length; i++)
                 if (GUILayout.Button(Tabs[i], _tab == i ? _selected : _button,
                     GUILayout.Width(contentWidth / Tabs.Length - 4)))
-                {
-                    _tab = i;
-                    _scroll = Vector2.zero;
-                }
+                    SelectTab(i);
             GUILayout.EndHorizontal();
             GUILayout.Space(12);
             GUILayout.EndVertical();
-            if (!scrollHeader) _scroll = GUILayout.BeginScrollView(_scroll, false, false);
+            if (!scrollHeader) _informationScroll = GUILayout.BeginScrollView(_informationScroll, false, false);
             GUILayout.BeginVertical(GUILayout.Width(contentWidth));
             if (_tab == 0) DrawConversation(contentWidth);
-            else if (_tab == 1)
-            {
-                DrawCameraControls(contentWidth);
-                GUILayout.Space(16);
-                GUILayout.Label("动作与表情", _section);
-                DrawSkills(contentWidth);
-            }
             else DrawEvents(contentWidth);
             GUILayout.Space(16);
-            WrappedLabel("F1 面板  ·  C 视角  ·  F2–F5 直达", _muted, contentWidth);
+            WrappedLabel("F1 返回对话  ·  C 轮换视角", _muted, contentWidth);
             GUILayout.EndVertical();
             GUILayout.EndScrollView();
             GUILayout.EndArea();
@@ -309,8 +336,32 @@ namespace X02Competition.Bootstrap
         {
             WrappedLabel(Guidance, _muted, contentWidth);
             GUILayout.Space(8);
+            GUILayout.Label("语音对话", _section);
             DrawTranscript("你说", _asrPhase, _asrText, "等待语音输入…", contentWidth);
             DrawTranscript("X2 回复", IsSpeaking ? "正在播报" : "文字回复", _llmText, "回复将在这里显示。", contentWidth);
+        }
+
+        void DrawOperations(Rect bounds)
+        {
+            var contentWidth = Mathf.Max(1, bounds.width - _panel.padding.horizontal - 18);
+            GUILayout.BeginArea(bounds, _panel);
+            _operationsScroll = GUILayout.BeginScrollView(_operationsScroll, false, false);
+            GUILayout.BeginVertical(GUILayout.Width(contentWidth));
+            GUILayout.Label("操作控制", _title);
+            GUILayout.Space(8);
+            DrawInputControls(contentWidth);
+            GUILayout.Space(16);
+            DrawCameraControls(contentWidth);
+            GUILayout.Space(16);
+            DrawSkills(contentWidth);
+            GUILayout.EndVertical();
+            GUILayout.EndScrollView();
+            GUILayout.EndArea();
+        }
+
+        void DrawInputControls(float contentWidth)
+        {
+            GUILayout.Label("语音输入", _section);
             var stackActions = contentWidth < 240;
             if (!stackActions) GUILayout.BeginHorizontal();
             GUI.enabled = _runtime != null && _runtime.Input != null;
@@ -328,9 +379,27 @@ namespace X02Competition.Bootstrap
                 if (GUILayout.Button("重放测试语料", _button)) { Launcher.ClipSource.Replay(); Push("重放测试语料"); }
         }
 
+        void DrawCameraControls(float width)
+        {
+            GUILayout.Label("视角控制", _section);
+            var cameras = Launcher != null ? Launcher.Cameras : null;
+            GUI.enabled = cameras != null && cameras.Ready;
+            var columns = width >= 190 ? 2 : 1;
+            for (var i = 0; i < CameraLabels.Length; i++)
+            {
+                if (i % columns == 0) GUILayout.BeginHorizontal();
+                if (GUILayout.Button("F" + (i + 2) + " " + CameraLabels[i],
+                    cameras != null && cameras.ViewIndex == i ? _selected : _button,
+                    GUILayout.Width(width / columns - 4), GUILayout.MinHeight(40)))
+                    cameras.SetView(i);
+                if (i % columns == columns - 1 || i == CameraLabels.Length - 1) GUILayout.EndHorizontal();
+            }
+            GUI.enabled = true;
+        }
+
         void DrawEvents(float contentWidth)
         {
-            GUILayout.Label("实时事件", _section);
+            GUILayout.Label("事件记录", _section);
             WrappedLabel("累计 " + _eventCount + " 条 · 保留最近 " + MaxLines + " 条 · 最新在上", _muted, contentWidth);
             for (var i = 0; i < _lines.Count; i++)
             {
@@ -340,38 +409,40 @@ namespace X02Competition.Bootstrap
             }
             GUILayout.Space(8);
             var activity = _lastActivity < 0 ? "尚无事件" : "最近更新 " + Mathf.Max(0, (int)(Time.realtimeSinceStartup - _lastActivity)) + " 秒前";
-            WrappedLabel(activity + " / 隐藏面板后仍会接收事件", _muted, contentWidth);
+            WrappedLabel(activity + " / 切换页签后仍会接收事件", _muted, contentWidth);
         }
 
         void DrawStatus(float width)
         {
-            var stacked = _badge.CalcSize(new GUIContent(Connection)).x + _badge.CalcSize(new GUIContent(InputState)).x + 12 > width;
-            if (!stacked) GUILayout.BeginHorizontal();
-            var color = GUI.contentColor;
-            GUI.contentColor = _runtime != null && _runtime.Port != null ? Accent : Warning;
-            GUILayout.Label(Connection, _badge);
-            GUI.contentColor = color;
-            GUILayout.Space(stacked ? 4 : 8);
-            GUILayout.Label(InputState, _badge);
-            if (!stacked) { GUILayout.FlexibleSpace(); GUILayout.EndHorizontal(); }
+            GUILayout.Label("运行状态", _section);
+            var cellWidth = Mathf.Max(1, (width - 8) / 2);
+            GUILayout.BeginHorizontal();
+            DrawIndicator("连接状态", ConnectionState, _runtime == null ? SignalOff : HasConnection ? SignalReady : SignalWaiting, cellWidth);
+            GUILayout.Space(8);
+            DrawIndicator("语音输入", InputState, !InputRunning ? SignalOff :
+                InputGated || WaitingForAudioOwner || !HasConnection ? SignalWaiting : SignalReady, cellWidth);
+            GUILayout.EndHorizontal();
+            GUILayout.Space(6);
+            GUILayout.BeginHorizontal();
+            DrawIndicator("对话处理", DialogueState, IsSpeaking ? SignalReady :
+                IsAudioActive || (_runtime != null && _runtime.ResponsePending) ? SignalWaiting : SignalOff, cellWidth);
+            GUILayout.Space(8);
+            DrawIndicator("运动手势", ActionState, ActionReady && ActionActive ? SignalReady : SignalOff, cellWidth);
+            GUILayout.EndHorizontal();
+            if (_unreadErrors > 0 && GUILayout.Button("未读异常 " + _unreadErrors + " 条 · 查看事件", _danger))
+                SelectTab(EventsTab);
         }
 
-        void DrawCameraControls(float width)
+        void DrawIndicator(string label, string value, Color signal, float width)
         {
-            var cameras = Launcher != null ? Launcher.Cameras : null;
-            if (cameras == null || !cameras.Ready) return;
-            GUILayout.Space(6);
-            WrappedLabel("观察视角 · C 轮换 / F2–F5 直达", _muted, width);
-            var columns = width >= 260 ? 2 : 1;
-            for (var i = 0; i < RobotCameraRig.ViewNames.Length; i++)
-            {
-                if (i % columns == 0) GUILayout.BeginHorizontal();
-                var label = "F" + (i + 2) + " " + RobotCameraRig.ViewNames[i] + (i == cameras.ViewIndex ? " · 当前" : "");
-                if (GUILayout.Button(label, i == cameras.ViewIndex ? _selected : _button, GUILayout.Width(width / columns - 4), GUILayout.MinHeight(44))) cameras.SetView(i);
-                if (i % columns == columns - 1 || i == RobotCameraRig.ViewNames.Length - 1) GUILayout.EndHorizontal();
-            }
-            WrappedLabel(cameras.ViewIndex == 0 ? "保留起点与当前位置，自动拉远观察行走。" : cameras.ViewIndex == 3 ?
-                "画面内按住鼠标右键环绕；滚轮拉远，始终保留全身。" : "小范围移动后平滑跟随，保留地面参照与转向变化。", _muted, width);
+            var rect = GUILayoutUtility.GetRect(width, 58, GUILayout.Width(width), GUILayout.Height(58));
+            GUI.Box(rect, GUIContent.none, _card);
+            var old = GUI.color;
+            GUI.color = signal;
+            GUI.DrawTexture(new Rect(rect.x + 10, rect.y + 12, 10, 10), _statusDot);
+            GUI.color = old;
+            GUI.Label(new Rect(rect.x + 26, rect.y + 3, width - 32, 24), label, _muted);
+            GUI.Label(new Rect(rect.x + 9, rect.y + 28, width - 18, 26), value, _statusValue);
         }
 
         static void WrappedLabel(string text, GUIStyle style, float width)
@@ -399,13 +470,23 @@ namespace X02Competition.Bootstrap
 
         void DrawSkills(float width)
         {
-            WrappedLabel("选择动作或表情。", _muted, width);
+            GUILayout.Label("动作控制", _section);
+            DrawSkillGroup("移动控制", MovementSkills, width);
+            DrawSkillGroup("手势动作", GestureSkills, width);
+            DrawSkillGroup("表情切换", EmotionSkills, width);
+        }
+
+        void DrawSkillGroup(string title, int[] skills, float width)
+        {
+            WrappedLabel(title, _muted, width);
             GUI.enabled = _runtime != null;
-            var columns = Mathf.Max(1, Mathf.FloorToInt(width / 100));
-            for (var i = 0; i < SkillLabels.Length; i++)
+            var columns = Mathf.Min(skills.Length, Mathf.Max(1, Mathf.FloorToInt(width / 100)));
+            for (var position = 0; position < skills.Length; position++)
             {
-                if (i % columns == 0) GUILayout.BeginHorizontal();
-                if (GUILayout.Button(SkillLabels[i], i == SkillLabels.Length - 1 ? _danger : _button, GUILayout.Width(width / columns - 4), GUILayout.MinHeight(44)))
+                var i = skills[position];
+                if (position % columns == 0) GUILayout.BeginHorizontal();
+                var buttonWidth = position % columns == 0 && position == skills.Length - 1 ? width - 4 : width / columns - 4;
+                if (GUILayout.Button(SkillLabels[i], i == SkillLabels.Length - 1 ? _danger : _button, GUILayout.Width(buttonWidth), GUILayout.MinHeight(44)))
                 {
                     if (i < 2) TestSkill("gesture", SkillNames[i]);
                     else if (i < 7) TestSkill("emotion", SkillNames[i]);
@@ -413,11 +494,15 @@ namespace X02Competition.Bootstrap
                     else if (i == 8) TestSkill("movement", "turn", new Dictionary<string, object> { ["angleDeg"] = 90f });
                     else TestSkill("movement", "stop");
                 }
-                if (i % columns == columns - 1 || i == SkillLabels.Length - 1) GUILayout.EndHorizontal();
+                if (position % columns == columns - 1 || position == skills.Length - 1) GUILayout.EndHorizontal();
             }
             GUI.enabled = true;
+            GUILayout.Space(10);
         }
 
+        static readonly int[] MovementSkills = { 7, 8, 9 };
+        static readonly int[] GestureSkills = { 0, 1 };
+        static readonly int[] EmotionSkills = { 2, 3, 4, 5, 6 };
         static readonly string[] SkillLabels = { "挥手", "张臂", "开心", "难过", "惊讶", "生气", "爱心", "前进 1m", "右转 90°", "停止运动" };
         static readonly string[] SkillNames = { "wave_hands", "open_arms", "happy", "sad", "surprised", "angry", "love" };
 
@@ -429,6 +514,11 @@ namespace X02Competition.Bootstrap
             _muted = TextStyle(13, Muted);
             _section = TextStyle(14, Ink, FontStyle.Bold);
             _title = TextStyle(20, Ink, FontStyle.Bold);
+            _statusValue = TextStyle(14, Ink, FontStyle.Bold);
+            _statusValue.padding = new RectOffset(2, 2, 0, 0);
+            _statusValue.wordWrap = false;
+            _statusValue.clipping = TextClipping.Clip;
+            _statusDot = StatusDot();
             _panel = new GUIStyle { padding = new RectOffset(18, 18, 18, 18), border = new RectOffset(8, 8, 8, 8) };
             _panel.normal.background = Surface(new Color32(250, 249, 245, 253));
             _card = new GUIStyle { padding = new RectOffset(12, 12, 12, 12), margin = new RectOffset(0, 0, 3, 3), border = new RectOffset(8, 8, 8, 8) };
@@ -457,9 +547,25 @@ namespace X02Competition.Bootstrap
             _primary.normal.textColor = _primary.hover.textColor = _primary.focused.textColor = _primary.active.textColor = Color.white;
             _danger = new GUIStyle(_button);
             _danger.normal.background = Surface(new Color32(244, 230, 224, 255));
-            _danger.normal.textColor = new Color32(139, 59, 45, 255);
-            _badge = TextStyle(13, Muted);
-            _badge.padding = new RectOffset(2, 2, 6, 8);
+            _danger.hover.background = Surface(new Color32(236, 212, 204, 255));
+            _danger.focused.background = _danger.hover.background;
+            _danger.active.background = Surface(new Color32(225, 193, 182, 255));
+            _danger.normal.textColor = _danger.hover.textColor = _danger.focused.textColor =
+                _danger.active.textColor = new Color32(139, 59, 45, 255);
+        }
+
+        Texture2D StatusDot()
+        {
+            const int size = 16;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
+            var pixels = new Color[size * size];
+            for (var y = 0; y < size; y++)
+            for (var x = 0; x < size; x++)
+                pixels[y * size + x] = new Color(1, 1, 1, Mathf.Clamp01(7.5f - Vector2.Distance(new Vector2(x, y), new Vector2(7.5f, 7.5f))));
+            texture.SetPixels(pixels);
+            texture.Apply(false, true);
+            _textures.Add(texture);
+            return texture;
         }
 
         GUIStyle TextStyle(int size, Color color, FontStyle weight = FontStyle.Normal)

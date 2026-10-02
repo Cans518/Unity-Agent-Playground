@@ -58,7 +58,7 @@ editable other priorities, rejected commands, single-recipient audio, log broadc
 
 Validate manually in two stages:
 
-1. **Local integration:** start one simulator, connect `demo.py`, confirm `state=online`, captions and audio playback, then test skills through the F1 panel.
+1. **Local integration:** start one simulator, connect `demo.py`, confirm `state=online`, captions and audio playback, then test skills through the persistent workbench's Operations panel.
 2. **Cloud voice:** stop the demo, configure credentials and start `agent.py`. After the greeting, run several conversation turns. Check ASR text, the LLM reply, TTS playback and resumed listening on each turn, then test skills, explicit interruption and reconnection. A pending cloud reply must not be superseded by another recording.
 
 Record the model, speech resources, results and per-stage timings. Separate recording and silence detection from cloud processing; a single measurement is not a performance guarantee.

@@ -61,7 +61,7 @@ Unity-Agent-Playground/          Repository
 ## Run the scene and connect an Agent
 
 1. Open `Assets/X02Competition/Scenes/scene.unity` in the Editor's Project panel. Resolve red errors in Window → General → Console before entering Play.
-2. Press **Play**, focus the Game window, and press **F1** to toggle the debug panel. The gateway listens on `127.0.0.1:9002`. Close the portable EXE before running the Editor scene to avoid a port conflict.
+2. Press **Play** to see the persistent workbench and separate scene viewport in the Game window; **F1** returns to Conversation. The gateway listens on `127.0.0.1:9002`. Close the portable EXE before running the Editor scene to avoid a port conflict.
 3. To test the Agent connection, open a separate terminal at the repository root:
 
 ```powershell
@@ -73,7 +73,7 @@ The demo needs no cloud credentials. For voice conversations, follow the [Agent 
 
 `state=online` in the Agent terminal confirms the connection. Press Play again to stop the scene and Ctrl+C to stop the Agent. Source changes do not automatically update the portable EXE.
 
-**C** cycles views; **F2** selects overview, **F3** front follow, **F4** side follow and **F5** free orbit. In orbit mode, hold the right mouse button over the scene to rotate and use the wheel to change distance. All views frame the full robot. Camera buttons are also available in the F1 panel.
+**C** cycles views; **F2** selects overview, **F3** front follow, **F4** side follow and **F5** free orbit. In orbit mode, hold the right mouse button inside the scene viewport to rotate and use the wheel to change distance. All views frame the full robot. Camera buttons are in the right-hand Operations panel.
 
 ## Troubleshooting
 

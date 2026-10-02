@@ -1,0 +1,72 @@
+using UnityEngine;
+
+namespace X02Competition.Bootstrap
+{
+    /// <summary>Shared logical-pixel layout for IMGUI chrome and the camera's normalized viewport.</summary>
+    public readonly struct WorkbenchLayout
+    {
+        public readonly Rect Header;
+        public readonly Rect Information;
+        public readonly Rect Operations;
+        public readonly Rect SceneWindow;
+        public readonly Rect SceneView;
+        public readonly Rect CameraViewport;
+
+        WorkbenchLayout(Rect header, Rect information, Rect operations, Rect scene, float width, float height)
+        {
+            Header = header;
+            Information = information;
+            Operations = operations;
+            SceneWindow = scene;
+            var inset = Mathf.Min(8, scene.width * 0.025f, scene.height * 0.04f);
+            var titleHeight = Mathf.Min(44, scene.height * 0.22f);
+            var footerHeight = Mathf.Min(28, scene.height * 0.14f);
+            SceneView = new Rect(scene.x + inset, scene.y + titleHeight,
+                Mathf.Max(0.001f, scene.width - inset * 2), Mathf.Max(0.001f, scene.height - titleHeight - footerHeight));
+            // IMGUI starts at the top left; Camera.rect starts at the bottom left.
+            CameraViewport = new Rect(SceneView.x / width, (height - SceneView.yMax) / height,
+                SceneView.width / width, SceneView.height / height);
+        }
+
+        public static WorkbenchLayout Calculate(float width, float height)
+        {
+            width = Mathf.Max(1, width);
+            height = Mathf.Max(1, height);
+            var margin = Mathf.Min(12, width * 0.04f, height * 0.04f);
+            var header = new Rect(margin, margin, width - margin * 2, Mathf.Min(36, height * 0.12f));
+            var top = header.yMax + margin;
+            var availableWidth = width - margin * 2;
+            var availableHeight = height - top - margin;
+            var gap = Mathf.Min(12, availableHeight * 0.05f, width * 0.04f);
+            Rect information, operations, scene;
+            if (width >= 960)
+            {
+                var informationWidth = Mathf.Clamp(width * 0.23f, 280, 340);
+                var operationsWidth = Mathf.Clamp(width * 0.20f, 260, 300);
+                information = new Rect(margin, top, informationWidth, availableHeight);
+                operations = new Rect(width - margin - operationsWidth, top, operationsWidth, availableHeight);
+                scene = new Rect(information.xMax + gap, top, operations.x - information.xMax - gap * 2, availableHeight);
+            }
+            else
+            {
+                var sceneHeight = Mathf.Min(Mathf.Clamp(availableHeight * 0.40f, 160, 360), availableHeight * 0.48f);
+                scene = new Rect(margin, top, availableWidth, sceneHeight);
+                var panelsTop = scene.yMax + gap;
+                var panelsHeight = availableHeight - sceneHeight - gap;
+                if (width >= 600)
+                {
+                    var panelWidth = (availableWidth - gap) / 2;
+                    information = new Rect(margin, panelsTop, panelWidth, panelsHeight);
+                    operations = new Rect(information.xMax + gap, panelsTop, panelWidth, panelsHeight);
+                }
+                else
+                {
+                    var panelHeight = (panelsHeight - gap) / 2;
+                    information = new Rect(margin, panelsTop, availableWidth, panelHeight);
+                    operations = new Rect(margin, information.yMax + gap, availableWidth, panelHeight);
+                }
+            }
+            return new WorkbenchLayout(header, information, operations, scene, width, height);
+        }
+    }
+}

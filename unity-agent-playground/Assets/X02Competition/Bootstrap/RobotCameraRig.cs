@@ -19,16 +19,14 @@ namespace X02Competition.Bootstrap
         Transform _target;
         DebugHud _hud;
         Camera _original;
+        AudioListener _originalListener;
         Behaviour _oldFollow;
         bool _oldFollowEnabled, _originalEnabled, _originalListenerEnabled;
-        Vector3 _originalPosition;
-        Quaternion _originalRotation;
-        float _originalFov, _originalNear, _originalFar;
-        bool _originalOrthographic;
-        Rect _originalRect;
+        float _originalFar;
         Bounds _startBounds;
         Vector3 _focus;
         float _frontYaw, _orbitYaw, _orbitPitch = 18f, _zoom = 1f, _distance;
+        bool _orbitDragging;
 
         public void Initialize(Transform target, DebugHud hud)
         {
@@ -39,13 +37,7 @@ namespace X02Competition.Bootstrap
             _hud = hud;
             _renderers = target.GetComponentsInChildren<Renderer>(true);
             _original = source;
-            _originalPosition = source.transform.position;
-            _originalRotation = source.transform.rotation;
-            _originalFov = source.fieldOfView;
-            _originalNear = source.nearClipPlane;
             _originalFar = source.farClipPlane;
-            _originalOrthographic = source.orthographic;
-            _originalRect = source.rect;
             _originalEnabled = source.enabled;
             _startBounds = MeasureRobot();
             _focus = _startBounds.center;
@@ -57,10 +49,13 @@ namespace X02Competition.Bootstrap
                 if (behaviour.GetType().FullName == "Unity.MLAgentsExamples.CameraFollow")
                 { _oldFollow = behaviour; _oldFollowEnabled = behaviour.enabled; behaviour.enabled = false; }
 
-            _cameras[0] = source;
-            _listeners[0] = source.GetComponent<AudioListener>();
-            _originalListenerEnabled = _listeners[0] != null && _listeners[0].enabled;
-            for (var i = 1; i < _cameras.Length; i++)
+            // All four views use clones so the source keeps its automatic/custom
+            // projection state intact, including after this rig is destroyed.
+            _originalListener = source.GetComponent<AudioListener>();
+            _originalListenerEnabled = _originalListener != null && _originalListener.enabled;
+            source.enabled = false;
+            if (_originalListener != null) _originalListener.enabled = false;
+            for (var i = 0; i < _cameras.Length; i++)
             {
                 var go = new GameObject("X2 Camera / " + ViewNames[i]);
                 go.transform.SetParent(transform, false);
@@ -73,7 +68,7 @@ namespace X02Competition.Bootstrap
                     if (component.GetType().Name == "UniversalAdditionalCameraData")
                         JsonUtility.FromJsonOverwrite(JsonUtility.ToJson(component), go.AddComponent(component.GetType()));
                 _cameras[i] = camera;
-                if (_listeners[0] != null) { _listeners[i] = go.AddComponent<AudioListener>(); _listeners[i].enabled = false; }
+                if (_originalListener != null) { _listeners[i] = go.AddComponent<AudioListener>(); _listeners[i].enabled = false; }
             }
             foreach (var camera in _cameras)
             {
@@ -96,29 +91,58 @@ namespace X02Competition.Bootstrap
             }
             _focus = MeasureRobot().center;
             _distance = 0;
-            UpdateFraming(0, _hud != null ? _hud.OccludedWidthFraction : 0);
+            _orbitDragging = false;
+            ApplyViewport();
+            UpdateFraming(0);
         }
 
         void Update()
         {
             if (!Ready) return;
+            ApplyViewport();
             if (Input.GetKeyDown(KeyCode.C)) SetView((ViewIndex + 1) % _cameras.Length);
             if (Input.GetKeyDown(KeyCode.F2)) SetView(0);
             if (Input.GetKeyDown(KeyCode.F3)) SetView(1);
             if (Input.GetKeyDown(KeyCode.F4)) SetView(2);
             if (Input.GetKeyDown(KeyCode.F5)) SetView(3);
-            if (ViewIndex != 3 || (_hud != null && _hud.PointerOverHud)) return;
-            if (Input.GetMouseButton(1))
+            UpdateOrbitInput(Input.mousePosition, Input.GetMouseButtonDown(1), Input.GetMouseButton(1),
+                new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")), Input.mouseScrollDelta.y);
+        }
+
+        void UpdateOrbitInput(Vector2 pointer, bool pressed, bool held, Vector2 delta, float scroll)
+        {
+            if (ViewIndex != 3) return;
+            var pointerInside = IsPointerInScene(pointer);
+            if (pressed) _orbitDragging = pointerInside;
+            if (!held || !pointerInside) _orbitDragging = false;
+            if (!pointerInside) return;
+            if (_orbitDragging)
             {
-                _orbitYaw += Input.GetAxis("Mouse X") * 3f;
-                _orbitPitch = Mathf.Clamp(_orbitPitch - Input.GetAxis("Mouse Y") * 2f, 8f, 65f);
+                _orbitYaw += delta.x * 3f;
+                _orbitPitch = Mathf.Clamp(_orbitPitch - delta.y * 2f, 8f, 65f);
             }
-            _zoom = Mathf.Clamp(_zoom - Input.mouseScrollDelta.y * 0.12f, 1f, 2.8f);
+            _zoom = Mathf.Clamp(_zoom - scroll * 0.12f, 1f, 2.8f);
         }
 
         void LateUpdate()
         {
-            if (Ready) UpdateFraming(Time.unscaledDeltaTime, _hud != null ? _hud.OccludedWidthFraction : 0);
+            if (!Ready) return;
+            ApplyViewport();
+            UpdateFraming(Time.unscaledDeltaTime);
+        }
+
+        public bool IsPointerInScene(Vector2 position) => Ready && ActiveCamera.pixelRect.Contains(position);
+
+        void ApplyViewport()
+        {
+            var viewport = _hud != null && _hud.isActiveAndEnabled ? _hud.SceneViewport : new Rect(0, 0, 1, 1);
+            var aspect = Mathf.Max(1, Screen.width) * viewport.width / (Mathf.Max(1, Screen.height) * viewport.height);
+            foreach (var camera in _cameras)
+            {
+                if (camera == null) continue;
+                camera.rect = viewport;
+                camera.aspect = aspect;
+            }
         }
 
         Bounds MeasureRobot()
@@ -136,7 +160,7 @@ namespace X02Competition.Bootstrap
             return bounds;
         }
 
-        void UpdateFraming(float deltaTime, float occupiedFraction)
+        void UpdateFraming(float deltaTime)
         {
             var camera = ActiveCamera;
             RobotBounds = MeasureRobot();
@@ -162,12 +186,10 @@ namespace X02Competition.Bootstrap
             var outward = Quaternion.Euler(-pitch, yaw, 0) * Vector3.forward;
             var rotation = Quaternion.LookRotation(-outward, Vector3.up);
             camera.transform.rotation = rotation;
-            // On narrow windows the HUD can occupy most of the display; the rig
-            // still keeps the robot in frame, and F1 restores the wider scene view.
-            var left = Mathf.Clamp(occupiedFraction + 0.04f, 0.08f, 0.78f);
-            SafeFrame = Rect.MinMaxRect(left, 0.10f, 0.94f, 0.90f);
+            // Framing is relative to the scene viewport; the workbench never covers it.
+            SafeFrame = Rect.MinMaxRect(0.08f, 0.10f, 0.92f, 0.90f);
             var tanY = Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * 0.5f);
-            var tanX = tanY * Mathf.Max(0.1f, camera.aspect);
+            var tanX = tanY * camera.aspect;
             var l = (SafeFrame.xMin * 2 - 1) * tanX;
             var r = (SafeFrame.xMax * 2 - 1) * tanX;
             var b = (SafeFrame.yMin * 2 - 1) * tanY;
@@ -197,17 +219,17 @@ namespace X02Competition.Bootstrap
 
         void OnDestroy()
         {
-            for (var i = 1; i < _cameras.Length; i++) if (_cameras[i] != null) Destroy(_cameras[i].gameObject);
+            for (var i = 0; i < _cameras.Length; i++)
+            {
+                if (_cameras[i] == null) continue;
+                _cameras[i].gameObject.SetActive(false);
+                if (Application.isPlaying) Destroy(_cameras[i].gameObject);
+                else DestroyImmediate(_cameras[i].gameObject);
+            }
             if (_original != null)
             {
-                _original.transform.SetPositionAndRotation(_originalPosition, _originalRotation);
                 _original.enabled = _originalEnabled;
-                _original.fieldOfView = _originalFov;
-                _original.nearClipPlane = _originalNear;
-                _original.farClipPlane = _originalFar;
-                _original.orthographic = _originalOrthographic;
-                _original.rect = _originalRect;
-                if (_listeners[0] != null) _listeners[0].enabled = _originalListenerEnabled;
+                if (_originalListener != null) _originalListener.enabled = _originalListenerEnabled;
             }
             if (_oldFollow != null) _oldFollow.enabled = _oldFollowEnabled;
         }

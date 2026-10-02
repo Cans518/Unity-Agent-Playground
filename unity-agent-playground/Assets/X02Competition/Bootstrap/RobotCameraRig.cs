@@ -26,7 +26,9 @@ namespace X02Competition.Bootstrap
         Bounds _startBounds;
         Vector3 _focus;
         float _frontYaw, _orbitYaw, _orbitPitch = 18f, _zoom = 1f, _distance;
-        bool _orbitDragging;
+        bool _orbitDragging, _panDragging;
+        Vector3 _panOffset;
+        Vector2 _previousPointer;
 
         public void Initialize(Transform target, DebugHud hud)
         {
@@ -90,8 +92,13 @@ namespace X02Competition.Bootstrap
                 if (_listeners[i] != null) _listeners[i].enabled = i == ViewIndex && _originalListenerEnabled;
             }
             _focus = MeasureRobot().center;
+            _zoom = 1f;
+            _panOffset = Vector3.zero;
+            _orbitYaw = _frontYaw - 35f;
+            _orbitPitch = 18f;
             _distance = 0;
             _orbitDragging = false;
+            _panDragging = false;
             ApplyViewport();
             UpdateFraming(0);
         }
@@ -105,23 +112,71 @@ namespace X02Competition.Bootstrap
             if (Input.GetKeyDown(KeyCode.F3)) SetView(1);
             if (Input.GetKeyDown(KeyCode.F4)) SetView(2);
             if (Input.GetKeyDown(KeyCode.F5)) SetView(3);
-            UpdateOrbitInput(Input.mousePosition, Input.GetMouseButtonDown(1), Input.GetMouseButton(1),
-                new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")), Input.mouseScrollDelta.y);
+            if (Input.GetKeyDown(KeyCode.Home)) SetView(ViewIndex);
+            Vector2 pointer = Input.mousePosition;
+            var delta = pointer - _previousPointer;
+            UpdateOrbitInput(pointer, Input.GetMouseButtonDown(1), Input.GetMouseButton(1),
+                Input.GetMouseButtonDown(1) ? Vector2.zero : delta, Input.mouseScrollDelta.y);
+            UpdatePanInput(pointer, Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(2),
+                Input.GetMouseButton(0) || Input.GetMouseButton(2),
+                Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(2) ? Vector2.zero : delta);
+            _previousPointer = pointer;
         }
 
         void UpdateOrbitInput(Vector2 pointer, bool pressed, bool held, Vector2 delta, float scroll)
         {
-            if (ViewIndex != 3) return;
             var pointerInside = IsPointerInScene(pointer);
-            if (pressed) _orbitDragging = pointerInside;
+            if (pressed && pointerInside)
+            {
+                if (ViewIndex != 3)
+                {
+                    // Enter orbit from the current view without jumping to its preset.
+                    var angles = ActiveCamera.transform.eulerAngles;
+                    var focus = _focus;
+                    var pan = _panOffset;
+                    var zoom = _zoom;
+                    var distance = _distance;
+                    SetView(3);
+                    _orbitYaw = angles.y - 180f;
+                    _orbitPitch = Mathf.DeltaAngle(0f, angles.x);
+                    _focus = focus;
+                    _panOffset = pan;
+                    _zoom = zoom;
+                    _distance = distance;
+                }
+                _orbitDragging = true;
+            }
             if (!held || !pointerInside) _orbitDragging = false;
             if (!pointerInside) return;
             if (_orbitDragging)
             {
-                _orbitYaw += delta.x * 3f;
-                _orbitPitch = Mathf.Clamp(_orbitPitch - delta.y * 2f, 8f, 65f);
+                _orbitYaw += delta.x * 0.25f;
+                _orbitPitch = Mathf.Clamp(_orbitPitch - delta.y * 0.2f, -15f, 80f);
             }
-            _zoom = Mathf.Clamp(_zoom - scroll * 0.12f, 1f, 2.8f);
+            Zoom(scroll);
+        }
+
+        public void Zoom(float steps)
+        {
+            _zoom = Mathf.Clamp(_zoom * Mathf.Exp(-steps * 0.12f), 0.35f, 3f);
+        }
+
+        void UpdatePanInput(Vector2 pointer, bool pressed, bool held, Vector2 delta)
+        {
+            var inside = IsPointerInScene(pointer);
+            if (pressed) _panDragging = inside;
+            if (!held || !inside || _orbitDragging) _panDragging = false;
+            if (!_panDragging) return;
+            var camera = ActiveCamera;
+            var unitsPerPixel = 2f * _distance * Mathf.Tan(camera.fieldOfView * Mathf.Deg2Rad * 0.5f) /
+                                Mathf.Max(1f, camera.pixelHeight);
+            _panOffset -= (camera.transform.right * delta.x + camera.transform.up * delta.y) * unitsPerPixel;
+        }
+
+        void OnApplicationFocus(bool focused)
+        {
+            if (focused) return;
+            _orbitDragging = _panDragging = false;
         }
 
         void LateUpdate()
@@ -209,10 +264,10 @@ namespace X02Competition.Bootstrap
                 required = Mathf.Max(required, (b * p.z - p.y) / (midY - b), (p.y - t * p.z) / (t - midY));
                 required = Mathf.Max(required, camera.nearClipPlane - p.z + 0.2f);
             }
-            if (ViewIndex == 3) required *= _zoom;
+            required = Mathf.Max(camera.nearClipPlane + 0.2f, required * _zoom);
             // Zoom out immediately for safety; only the return inward is smoothed.
             _distance = Mathf.Max(required, Mathf.Lerp(_distance, required, smoothing));
-            camera.transform.position = _focus + outward * _distance -
+            camera.transform.position = _focus + _panOffset + outward * _distance -
                 camera.transform.right * (midX * _distance) - camera.transform.up * (midY * _distance);
             camera.farClipPlane = Mathf.Max(_originalFar, _distance + framedBounds.size.magnitude + 100);
         }

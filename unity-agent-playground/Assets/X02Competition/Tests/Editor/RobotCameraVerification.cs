@@ -97,6 +97,7 @@ public static class RobotCameraVerification
             VerifyBounds(rig.ActiveCamera, rig.RobotBounds, rig.SafeFrame);
         }
         VerifyOrbitInput(rig);
+        VerifyAllViewGestures(rig);
         hud.enabled = false;
         rig.SetView(1);
         if (rig.ActiveCamera.rect != new Rect(0, 0, 1, 1)) throw new Exception("Disabled workbench did not release viewport.");
@@ -157,6 +158,63 @@ public static class RobotCameraVerification
             if (screen.x < pixels.xMin - 0.01f || screen.x > pixels.xMax + 0.01f ||
                 screen.y < pixels.yMin - 0.01f || screen.y > pixels.yMax + 0.01f)
                 throw new Exception("Robot rendered outside the camera's screen rectangle.");
+        }
+    }
+
+    static void VerifyAllViewGestures(RobotCameraRig rig)
+    {
+        const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var orbit = typeof(RobotCameraRig).GetMethod("UpdateOrbitInput", flags);
+        var pan = typeof(RobotCameraRig).GetMethod("UpdatePanInput", flags);
+        for (int view = 0; view < 4; view++)
+        {
+            rig.SetView(view);
+            var camera = rig.ActiveCamera;
+            var inside = camera.pixelRect.center;
+            var initialPosition = camera.transform.position;
+            var initialRotation = camera.transform.rotation;
+            float initialDistance = Vector3.Distance(initialPosition, rig.RobotBounds.center);
+            orbit.Invoke(rig, new object[] { inside, false, false, Vector2.zero, 2f });
+            for (int frame = 0; frame < 60; frame++) Frame.Invoke(rig, new object[] { 1f / 60 });
+            float nearDistance = Vector3.Distance(camera.transform.position, rig.RobotBounds.center);
+            if (nearDistance >= initialDistance * 0.9f)
+                throw new Exception("Scroll did not zoom in from preset view " + view);
+            orbit.Invoke(rig, new object[] { inside, false, false, Vector2.zero, -4f });
+            Frame.Invoke(rig, new object[] { 1f / 60 });
+            if (Vector3.Distance(camera.transform.position, rig.RobotBounds.center) <= initialDistance)
+                throw new Exception("Scroll did not zoom out in view " + view);
+
+            rig.SetView(view);
+            pan.Invoke(rig, new object[] { Vector2.zero, true, true, new Vector2(80f, 40f) });
+            pan.Invoke(rig, new object[] { inside, false, true, new Vector2(80f, 40f) });
+            Frame.Invoke(rig, new object[] { 0f });
+            if (Vector3.Distance(camera.transform.position, initialPosition) > 0.001f)
+                throw new Exception("Pan begun over a sidebar leaked into view " + view);
+            pan.Invoke(rig, new object[] { inside, true, true, new Vector2(80f, 40f) });
+            Frame.Invoke(rig, new object[] { 0f });
+            if (Vector3.Distance(camera.transform.position, initialPosition) < 0.1f ||
+                Quaternion.Angle(camera.transform.rotation, initialRotation) > 0.01f)
+                throw new Exception("Pan did not translate the view independently of rotation: " + view);
+            var panned = camera.transform.position;
+            pan.Invoke(rig, new object[] { Vector2.zero, false, true, Vector2.one });
+            pan.Invoke(rig, new object[] { inside, false, true, Vector2.one });
+            Frame.Invoke(rig, new object[] { 0f });
+            if (Vector3.Distance(camera.transform.position, panned) > 0.001f)
+                throw new Exception("Pan resumed after leaving scene without a new press.");
+
+            rig.SetView(view);
+            orbit.Invoke(rig, new object[] { inside, true, true, Vector2.zero, 0f });
+            Frame.Invoke(rig, new object[] { 0f });
+            if (rig.ViewIndex != 3 || Quaternion.Angle(rig.ActiveCamera.transform.rotation, initialRotation) > 0.01f)
+                throw new Exception("Orbit entry jumped from preset view " + view);
+            orbit.Invoke(rig, new object[] { inside, false, true, new Vector2(80f, 40f), 0f });
+            Frame.Invoke(rig, new object[] { 0f });
+            if (Quaternion.Angle(rig.ActiveCamera.transform.rotation, initialRotation) < 5f)
+                throw new Exception("Right drag did not orbit from view " + view);
+            rig.SetView(view);
+            if (Vector3.Distance(rig.ActiveCamera.transform.position, initialPosition) > 0.001f ||
+                Quaternion.Angle(rig.ActiveCamera.transform.rotation, initialRotation) > 0.01f)
+                throw new Exception("Preset reset did not restore framing: " + view);
         }
     }
 }

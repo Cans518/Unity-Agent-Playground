@@ -7,8 +7,8 @@ public static class DesktopWindowVerification
 {
     public static void Run()
     {
-        if (DesktopWindow.PreferredSize(2560, 1400) != new Vector2Int(1920, 1080))
-            throw new Exception("Large desktop did not receive the 1920x1080 default.");
+        if (DesktopWindow.PreferredSize(2560, 1600) != new Vector2Int(2400, 1440))
+            throw new Exception("Large desktop did not receive the 2400x1440 default.");
         foreach (var area in new[] { new Vector2Int(1920, 1040), new Vector2Int(1366, 728),
             new Vector2Int(800, 560), new Vector2Int(1, 1) })
         {

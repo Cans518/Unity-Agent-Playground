@@ -8,7 +8,7 @@ On first launch, Unity resources are extracted under `%LOCALAPPDATA%\UnityPortab
 
 ## Runtime
 
-Normal desktop launches use a **1920×1080** window, reduced and centred within the available desktop area on smaller displays. The window remains resizable, with larger body text, buttons and status labels. Explicit `-screen-width`, `-screen-height` or window-mode arguments take precedence.
+Normal desktop launches use a **2400×1440** window, reduced and centred within the available desktop area on smaller displays. The window remains resizable, with larger body text, buttons and status labels. Explicit `-screen-width`, `-screen-height` or window-mode arguments take precedence.
 
 The Windows title and interface heading are **X2 养老仿真工作台**. The native caption is hidden; the interface provides minimize, maximize/restore and close buttons at the top right. Drag the heading to move the window, double-click it to maximize/restore, or drag a window edge to resize.
 
@@ -26,7 +26,7 @@ Keep the window open during voice tests. If minimizing it causes audio or networ
 
 ## Start from the EXE
 
-1. Download the portable EXE and matching checksum from [GitHub Releases](https://github.com/AgiBot-Community/Unity-Agent-Playground/releases). Binaries are not included in the source repository. Unity and Python are not required just to run the simulator.
+1. Download the portable EXE and matching checksum from [GitHub Releases](https://github.com/Cans518/Unity-Agent-Playground/releases). Binaries are not included in the source repository. Unity and Python are not required just to run the simulator.
 2. For the console launcher, save the EXE locally as `exe/x2模拟器.exe`. Run `Get-FileHash -LiteralPath 'exe/x2模拟器.exe' -Algorithm SHA256` at the repository root and compare with the downloaded checksum. You can also launch the portable EXE from another directory.
 3. Open the EXE, wait for the workbench, then inspect status or test skills in the Operations panel.
 4. To connect the example Agent, run from the repository root:
@@ -37,6 +37,22 @@ python example/x2_agent/demo.py
 ```
 
 `state=online` confirms the connection. The demo uses fixed text and supplied audio without cloud services. For real conversations, configure credentials using `.env.example` as described in the [Agent guide](../../example/x2_agent/docs/en/README.md), stop the demo, and run `python example/x2_agent/agent.py`. Close the window to stop the simulator; Ctrl+C stops the Agent.
+
+## Startup and running screenshots
+
+The portable startup window shows resource preparation, file verification and opening the workbench. Progress reflects the current extraction or verification step. A valid cache skips extraction; damaged resources are prepared again automatically. Cancel with “取消启动”, Esc or the window's close button; the launcher finishes cleanup before closing.
+
+![Actual portable simulator startup window with preparation, verification and workbench stages](../images/startup-window.png)
+
+Before a client connects, the left panel shows “从这里开始” (start here). “试试挥手” tries a wave without an Agent; voice conversations need a separately configured Agent. Once connected, the panel displays recognition text and replies.
+
+![Actual Windows daytime workbench with first-run guidance, robot scene and controls](../images/workbench-day.png)
+
+The title-bar “日间 / 夜间” control switches both the interface palette and scene lighting.
+
+![Actual Windows night-mode workbench with a dark interface and warm room lighting](../images/workbench-night.png)
+
+These are unmodified window captures from a Windows build of the current source, rather than generated mockups. The runtime interface is Chinese. See the [image record](../images/README.md) for capture details.
 
 ## Camera views
 

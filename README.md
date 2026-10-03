@@ -16,7 +16,7 @@
   基于 Unity 的 X2 人形机器人仿真环境，提供 WebSocket 网关、机器人技能、Python 语音 Agent 和图形控制台。
 </p>
 
-<p align="center"><a href="https://unity.com/releases/editor/archive"><img src="https://img.shields.io/badge/Unity-2022.3-222222?style=flat-square&amp;logo=unity&amp;logoColor=white" alt="Unity 2022.3"></a> <a href="https://learn.microsoft.com/dotnet/csharp/"><img src="https://img.shields.io/badge/C%23-512BD4?style=flat-square&amp;logo=dotnet&amp;logoColor=white" alt="C#"></a> <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python 3.10+"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square" alt="Apache License 2.0"></a> <a href="https://github.com/AgiBot-Community"><img src="https://img.shields.io/badge/Community-AgiBot-181717?style=flat-square&amp;logo=github&amp;logoColor=white" alt="AgiBot Community"></a> <a href="https://github.com/AgiBot-Community/Unity-Agent-Playground/issues"><img src="https://img.shields.io/badge/Feedback-GitHub_Issues-238636?style=flat-square&amp;logo=github&amp;logoColor=white" alt="GitHub Issues"></a></p>
+<p align="center"><a href="https://unity.com/releases/editor/archive"><img src="https://img.shields.io/badge/Unity-2022.3-222222?style=flat-square&amp;logo=unity&amp;logoColor=white" alt="Unity 2022.3"></a> <a href="https://learn.microsoft.com/dotnet/csharp/"><img src="https://img.shields.io/badge/C%23-512BD4?style=flat-square&amp;logo=dotnet&amp;logoColor=white" alt="C#"></a> <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python 3.10+"></a> <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square" alt="Apache License 2.0"></a> <a href="https://github.com/AgiBot-Community"><img src="https://img.shields.io/badge/Community-AgiBot-181717?style=flat-square&amp;logo=github&amp;logoColor=white" alt="AgiBot Community"></a> <a href="https://github.com/Cans518/Unity-Agent-Playground/issues"><img src="https://img.shields.io/badge/Feedback-GitHub_Issues-238636?style=flat-square&amp;logo=github&amp;logoColor=white" alt="GitHub Issues"></a></p>
 
 [快速开始](#快速开始) · [配置与技能](#配置与技能) · [操作与调试](#操作与调试) · [常见问题](#常见问题) · [开发与构建](#开发与构建) · [文档](#文档)
 
@@ -28,6 +28,10 @@ Unity 采集麦克风音频、显示机器人并执行技能。Agent 通过 WebS
 - **语音交互**：流式识别、模型回复和语音合成；离线 demo 可验证连接与音频播放。
 - **管理与调试**：图形控制台提供手动控制、会话优先级、状态监控和日志导出。
 - **源码与构建**：包含 Unity 工程、独立 Python 示例和 Windows 单文件打包工具。
+
+![X2 日间工作台的真实运行截图，包含首次使用引导、机器人场景和操作控制](docs/images/workbench-day.png)
+
+上图来自 Windows 实际运行。更多[启动与昼夜模式截图](docs/zh-CN/simulator.md#启动与运行画面)展示了从准备资源到进入工作台的过程。
 
 ```mermaid
 flowchart LR
@@ -61,7 +65,7 @@ flowchart LR
 仅运行便携模拟器可以直接下载 EXE。使用 Python 示例、控制台或 Unity 工程时，先克隆仓库，也可以下载源码 ZIP 后完整解压：
 
 ```powershell
-git clone https://github.com/AgiBot-Community/Unity-Agent-Playground.git
+git clone https://github.com/Cans518/Unity-Agent-Playground.git
 cd Unity-Agent-Playground
 ```
 
@@ -71,15 +75,15 @@ cd Unity-Agent-Playground
 
 **方式 A：Windows 便携版**
 
-1. 从 [GitHub Releases](https://github.com/AgiBot-Community/Unity-Agent-Playground/releases) 下载 `x2-simulator-windows-x64.exe` 和同版本的 `.sha256` 文件。
+1. 从 [GitHub Releases](https://github.com/Cans518/Unity-Agent-Playground/releases) 下载 `x2-simulator-windows-x64.exe` 和同版本的 `.sha256` 文件。
 2. 在下载目录打开 PowerShell，计算校验值，与 `.sha256` 文件中的值比较：
 
    ```powershell
    Get-FileHash -LiteralPath '.\x2-simulator-windows-x64.exe' -Algorithm SHA256
    ```
 
-3. 双击 EXE，等待机器人窗口出现。首次运行会将资源解压到 `%LOCALAPPDATA%\UnityPortable`，后续启动复用缓存。
-4. 调试台默认常驻，在“操作控制”栏用技能按钮测试动作。此时无需 Python 或云服务密钥。
+3. 双击 EXE，在启动窗口查看“准备资源 → 校验文件 → 打开工作台”的进度。首次运行会将资源解压到 `%LOCALAPPDATA%\UnityPortable`，后续启动复用并校验缓存；需要中止时点击“取消启动”。
+4. 工作台左侧显示“从这里开始”，可点击“试试挥手”，或在右侧“操作控制”栏测试动作。此时无需 Python 或云服务密钥；连接 Agent 后左侧自动显示语音字幕。
 
 **方式 B：Unity 源码**
 
@@ -251,7 +255,7 @@ cd ../..
 
 ## 参与贡献
 
-问题反馈请提交到 [GitHub Issues](https://github.com/AgiBot-Community/Unity-Agent-Playground/issues)，附上运行环境、复现步骤和相关日志。代码、文档和翻译的修改均可通过 Pull Request 提交，具体步骤见[贡献指南](CONTRIBUTING.md)。
+问题反馈请提交到 [GitHub Issues](https://github.com/Cans518/Unity-Agent-Playground/issues)，附上运行环境、复现步骤和相关日志。代码、文档和翻译的修改均可通过 Pull Request 提交，具体步骤见[贡献指南](CONTRIBUTING.md)。
 
 模块说明、Python 测试、Unity 验证和发布流程见[开发指南](docs/zh-CN/development.md)。全部文档见[文档索引](docs/README.md)。
 

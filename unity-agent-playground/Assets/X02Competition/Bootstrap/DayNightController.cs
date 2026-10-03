@@ -71,6 +71,7 @@ namespace X02Competition.Bootstrap
             IsNight = PlayerPrefs.GetInt(PreferenceKey, 0) == 1;
             _blend = IsNight ? 1f : 0f;
             ApplyLighting(_blend);
+            DesktopWindow.Instance?.SetNight(IsNight);
             DynamicGI.UpdateEnvironment();
             Debug.Log("[DayNight] mode=" + (IsNight ? "night" : "day") + " (restored)");
         }
@@ -132,6 +133,7 @@ namespace X02Competition.Bootstrap
             IsNight = night;
             PlayerPrefs.SetInt(PreferenceKey, night ? 1 : 0);
             PlayerPrefs.Save();
+            DesktopWindow.Instance?.SetNight(night);
             Debug.Log("[DayNight] mode=" + (night ? "night" : "day"));
         }
 

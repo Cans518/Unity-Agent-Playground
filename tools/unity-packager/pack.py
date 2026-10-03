@@ -97,10 +97,11 @@ def build(source, player, output, icon=None, max_bytes=100_000_000):
         )
         command = [
             str(compiler), "/nologo", "/target:winexe", "/platform:x64", "/optimize+",
-            "/r:System.Windows.Forms.dll", "/r:System.IO.Compression.dll",
+            "/r:System.Windows.Forms.dll", "/r:System.Drawing.dll", "/r:System.IO.Compression.dll",
             f"/out:{temp / output.name}", f"/resource:{payload},payload",
             f"/resource:{manifest},manifest",
-            str(Path(__file__).with_name("PortableLauncher.cs")), str(info),
+            str(Path(__file__).with_name("PortableLauncher.cs")),
+            str(Path(__file__).with_name("StartupWindow.cs")), str(info),
         ]
         command.extend(str(path) for path in sorted(
             Path(__file__).with_name("vendor").joinpath("lzma").rglob("*.cs")

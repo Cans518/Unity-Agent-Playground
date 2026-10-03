@@ -16,7 +16,7 @@
   A Unity simulation environment for the X2 humanoid robot, with a WebSocket gateway, robot skills, a Python voice agent and a desktop console.
 </p>
 
-<p align="center"><a href="https://unity.com/releases/editor/archive"><img src="https://img.shields.io/badge/Unity-2022.3-222222?style=flat-square&amp;logo=unity&amp;logoColor=white" alt="Unity 2022.3"></a> <a href="https://learn.microsoft.com/dotnet/csharp/"><img src="https://img.shields.io/badge/C%23-512BD4?style=flat-square&amp;logo=dotnet&amp;logoColor=white" alt="C#"></a> <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python 3.10+"></a> <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square" alt="Apache License 2.0"></a> <a href="https://github.com/AgiBot-Community"><img src="https://img.shields.io/badge/Community-AgiBot-181717?style=flat-square&amp;logo=github&amp;logoColor=white" alt="AgiBot Community"></a> <a href="https://github.com/AgiBot-Community/Unity-Agent-Playground/issues"><img src="https://img.shields.io/badge/Feedback-GitHub_Issues-238636?style=flat-square&amp;logo=github&amp;logoColor=white" alt="GitHub Issues"></a></p>
+<p align="center"><a href="https://unity.com/releases/editor/archive"><img src="https://img.shields.io/badge/Unity-2022.3-222222?style=flat-square&amp;logo=unity&amp;logoColor=white" alt="Unity 2022.3"></a> <a href="https://learn.microsoft.com/dotnet/csharp/"><img src="https://img.shields.io/badge/C%23-512BD4?style=flat-square&amp;logo=dotnet&amp;logoColor=white" alt="C#"></a> <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python 3.10+"></a> <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square" alt="Apache License 2.0"></a> <a href="https://github.com/AgiBot-Community"><img src="https://img.shields.io/badge/Community-AgiBot-181717?style=flat-square&amp;logo=github&amp;logoColor=white" alt="AgiBot Community"></a> <a href="https://github.com/Cans518/Unity-Agent-Playground/issues"><img src="https://img.shields.io/badge/Feedback-GitHub_Issues-238636?style=flat-square&amp;logo=github&amp;logoColor=white" alt="GitHub Issues"></a></p>
 
 [Quick start](#quick-start) · [Configuration and skills](#configuration-and-skills) · [Controls and debugging](#controls-and-debugging) · [Troubleshooting](#troubleshooting) · [Development and builds](#development-and-builds) · [Documentation](#documentation)
 
@@ -28,6 +28,10 @@ Unity captures microphone audio, displays the robot and executes skills. The age
 - **Voice interaction:** streaming recognition, model responses and synthesis; an offline demo checks connections and audio playback.
 - **Management and debugging:** manual controls, session priorities, status monitoring and log export through the desktop console.
 - **Sources and builds:** a Unity project, standalone Python examples and a Windows portable packaging tool.
+
+![Actual daytime X2 workbench showing first-run guidance, the robot scene and controls](../images/workbench-day.png)
+
+Captured from the running Windows application. See [startup and day/night screenshots](simulator.md#startup-and-running-screenshots) for the full launch experience. The current runtime interface is Chinese.
 
 ```mermaid
 flowchart LR
@@ -61,7 +65,7 @@ The simulator, agent and console run as separate processes. The simulator alone 
 Download the EXE directly if you only need the portable simulator. For the Python examples, console or Unity project, clone the repository or download and extract its source ZIP:
 
 ```powershell
-git clone https://github.com/AgiBot-Community/Unity-Agent-Playground.git
+git clone https://github.com/Cans518/Unity-Agent-Playground.git
 cd Unity-Agent-Playground
 ```
 
@@ -71,15 +75,15 @@ Commands below use Windows PowerShell and start at the repository root unless st
 
 **Option A: portable Windows build**
 
-1. Download `x2-simulator-windows-x64.exe` and the matching `.sha256` file from [GitHub Releases](https://github.com/AgiBot-Community/Unity-Agent-Playground/releases).
+1. Download `x2-simulator-windows-x64.exe` and the matching `.sha256` file from [GitHub Releases](https://github.com/Cans518/Unity-Agent-Playground/releases).
 2. Open PowerShell in the download directory and compare the computed hash with the `.sha256` file:
 
    ```powershell
    Get-FileHash -LiteralPath '.\x2-simulator-windows-x64.exe' -Algorithm SHA256
    ```
 
-3. Open the EXE and wait for the robot window. The first launch extracts resources under `%LOCALAPPDATA%\UnityPortable`; subsequent launches reuse the cache.
-4. The debug workbench stays visible; test skills in its Operations panel. Python and cloud keys are not required for these buttons.
+3. Open the EXE. The startup window shows resource preparation, file verification and opening the workbench. The first launch extracts under `%LOCALAPPDATA%\UnityPortable`; later launches reuse and verify the cache. Select “取消启动” to cancel.
+4. The left-hand “从这里开始” card provides a “试试挥手” (try a wave) button; the Operations panel also tests skills without Python or cloud keys. Connecting an Agent automatically replaces the guidance with voice transcripts.
 
 **Option B: Unity sources**
 
@@ -251,7 +255,7 @@ The packager also creates a `.sha256` file. Publish the EXE and matching checksu
 
 ## Contributing
 
-Report bugs through [GitHub Issues](https://github.com/AgiBot-Community/Unity-Agent-Playground/issues), including your environment, reproduction steps and relevant logs. Submit code, documentation and translation changes through pull requests; see the [contributing guide](CONTRIBUTING.md).
+Report bugs through [GitHub Issues](https://github.com/Cans518/Unity-Agent-Playground/issues), including your environment, reproduction steps and relevant logs. Submit code, documentation and translation changes through pull requests; see the [contributing guide](CONTRIBUTING.md).
 
 The [development guide](development.md) covers modules, Python tests, Unity checks and releases. Browse all guides in the [documentation index](../README.md).
 

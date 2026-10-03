@@ -41,7 +41,7 @@ namespace X02Competition.Bootstrap
         GUIStyle _themeLabel, _themeActiveLabel;
         GUISkin _workbenchSkin;
         bool _styledNight;
-        Texture2D _statusDot;
+        Texture2D _statusDot, _closeIcon;
         Font _font;
         public bool IsNight => Launcher != null && Launcher.DayNight != null && Launcher.DayNight.IsNight;
         WorkbenchPalette Palette => IsNight ? WorkbenchPalette.Night : WorkbenchPalette.Day;
@@ -226,7 +226,7 @@ namespace X02Competition.Bootstrap
             get
             {
                 if (_runtime == null) return "正在准备对话环境，请稍候。";
-                if (_runtime.Port == null) return "请先启动 Agent。\n连接后，即可开始对话。";
+                if (_runtime.Port == null) return "可以先体验机器人动作。\n语音对话需另外运行 Agent。";
                 if (IsSpeaking) return "机器人正在回答，播报结束后会自动恢复聆听。";
                 if (IsAudioActive) return "正在接收语音，准备播报。";
                 if (_runtime.ResponsePending) return "正在识别并生成回复，请稍候；回答结束后会自动恢复聆听。";
@@ -327,10 +327,10 @@ namespace X02Competition.Bootstrap
             if (GUI.Button(layout.MinimizeButton, new GUIContent("", "最小化"), _windowButton)) window.Minimize();
             if (GUI.Button(layout.MaximizeButton, new GUIContent("", window != null && window.IsMaximized ? "还原" : "最大化"), _windowButton))
                 window.ToggleMaximize();
-            if (GUI.Button(layout.CloseButton, new GUIContent("×", "关闭"), _windowClose)) window.Close();
             var color = GUI.enabled ? Ink : Muted;
             DrawWindowIcon(layout.MinimizeButton, 0, color);
             DrawWindowIcon(layout.MaximizeButton, window != null && window.IsMaximized ? 2 : 1, color);
+            DrawCloseButton(layout.CloseButton, window);
             GUI.enabled = previousEnabled;
             var input = Event.current;
             if (window == null || !window.Available || input.type != EventType.MouseDown ||
@@ -386,12 +386,48 @@ namespace X02Competition.Bootstrap
             GUI.color = old;
         }
 
-        static void DrawWindowIcon(Rect button, int icon, Color color)
+        void DrawCloseButton(Rect bounds, DesktopWindow window)
+        {
+            int control = GUIUtility.GetControlID("workbench.close".GetHashCode(), FocusType.Passive, bounds);
+            var input = Event.current;
+            bool hover = GUI.enabled && bounds.Contains(input.mousePosition);
+            switch (input.GetTypeForControl(control))
+            {
+                case EventType.MouseDown:
+                    if (!hover || input.button != 0) break;
+                    GUIUtility.hotControl = control;
+                    input.Use();
+                    break;
+                case EventType.MouseUp:
+                    if (GUIUtility.hotControl != control || input.button != 0) break;
+                    GUIUtility.hotControl = 0;
+                    input.Use();
+                    if (hover) window.Close();
+                    break;
+                case EventType.Repaint:
+                    bool pressed = hover && GUIUtility.hotControl == control;
+                    _windowClose.Draw(bounds, new GUIContent("", "关闭"), hover, pressed, false, false);
+                    var color = !GUI.enabled ? Muted : pressed ? _windowClose.active.textColor :
+                        hover ? _windowClose.hover.textColor : _windowClose.normal.textColor;
+                    DrawWindowIcon(bounds, 3, color);
+                    break;
+            }
+        }
+
+        void DrawWindowIcon(Rect button, int icon, Color color)
         {
             var center = button.center;
             float size = Mathf.Min(14f, button.width * 0.4f, button.height * 0.5f);
             var rect = new Rect(center.x - size * 0.5f, center.y - size * 0.5f, size, size);
-            if (icon == 0) { Fill(new Rect(rect.x, center.y, size, 1.5f), color); return; }
+            if (icon == 0) { Fill(new Rect(rect.x, center.y - 0.75f, size, 1.5f), color); return; }
+            if (icon == 3)
+            {
+                var previous = GUI.color;
+                GUI.color = color;
+                GUI.DrawTexture(rect, _closeIcon);
+                GUI.color = previous;
+                return;
+            }
             if (icon == 2)
             {
                 rect = new Rect(rect.x, rect.y + 3, size - 3, size - 3);
@@ -463,11 +499,37 @@ namespace X02Competition.Bootstrap
 
         void DrawConversation(float contentWidth)
         {
+            if (!HasConnection && string.IsNullOrEmpty(_asrText) && string.IsNullOrEmpty(_llmText))
+            {
+                DrawGettingStarted(contentWidth);
+                return;
+            }
             WrappedLabel(Guidance, _muted, contentWidth);
             GUILayout.Space(8);
             GUILayout.Label("语音对话", _section);
             DrawTranscript("你说", _asrPhase, _asrText, "等待语音输入…", contentWidth);
             DrawTranscript("X2 回复", IsSpeaking ? "正在播报" : "文字回复", _llmText, "回复将在这里显示。", contentWidth);
+        }
+
+        void DrawGettingStarted(float width)
+        {
+            GUILayout.BeginVertical(_card, GUILayout.Width(width));
+            var innerWidth = width - _card.padding.horizontal;
+            WrappedLabel("从这里开始", _section, innerWidth);
+            WrappedLabel("先体验动作，再连接语音。", _body, innerWidth);
+            GUILayout.Space(8);
+            WrappedLabel("01  让 X2 动起来", _section, innerWidth);
+            WrappedLabel("无需 Python 或云服务密钥；也可以使用右侧“动作控制”。", _muted, innerWidth);
+            var previousEnabled = GUI.enabled;
+            GUI.enabled = previousEnabled && ActionReady;
+            if (GUILayout.Button("试试挥手", _primary, GUILayout.MinHeight(48)))
+                TestSkill("gesture", "wave_hands");
+            GUI.enabled = previousEnabled;
+            GUILayout.Space(16);
+            WrappedLabel("02  连接语音客户端", _section, innerWidth);
+            WrappedLabel("在 example/x2_agent 中运行 demo.py 检查连接；配置密钥后运行 agent.py 开始对话。", _muted, innerWidth);
+            WrappedLabel("客户端接入后，这里会显示识别文字与机器人回复。", _muted, innerWidth);
+            GUILayout.EndVertical();
         }
 
         void DrawOperations(Rect bounds)
@@ -701,6 +763,7 @@ namespace X02Competition.Bootstrap
             _statusValue.wordWrap = false;
             _statusValue.clipping = TextClipping.Clip;
             _statusDot = StatusDot();
+            _closeIcon = CloseIcon();
             _panel = new GUIStyle { padding = new RectOffset(18, 18, 18, 18), border = new RectOffset(8, 8, 8, 8) };
             _panel.normal.background = Surface(palette.Surface);
             _card = new GUIStyle { padding = new RectOffset(12, 12, 12, 12), margin = new RectOffset(0, 0, 3, 3), border = new RectOffset(8, 8, 8, 8) };
@@ -770,6 +833,24 @@ namespace X02Competition.Bootstrap
             for (var y = 0; y < size; y++)
             for (var x = 0; x < size; x++)
                 pixels[y * size + x] = new Color(1, 1, 1, Mathf.Clamp01(7.5f - Vector2.Distance(new Vector2(x, y), new Vector2(7.5f, 7.5f))));
+            texture.SetPixels(pixels);
+            texture.Apply(false, true);
+            _textures.Add(texture);
+            return texture;
+        }
+
+        Texture2D CloseIcon()
+        {
+            const int size = 32;
+            const float halfStroke = size * 1.5f / 14f * 0.5f;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float distance = Mathf.Min(Mathf.Abs(x - y), Mathf.Abs(x + y - (size - 1))) * 0.70710678f;
+                pixels[y * size + x] = new Color(1, 1, 1, Mathf.Clamp01(halfStroke + 0.5f - distance));
+            }
             texture.SetPixels(pixels);
             texture.Apply(false, true);
             _textures.Add(texture);

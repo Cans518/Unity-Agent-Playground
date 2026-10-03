@@ -8,7 +8,7 @@ Windows 便携模拟器以单个 EXE 分发。启动后显示调试工作台和�
 
 ## 运行须知
 
-桌面版普通启动默认使用 **1920×1080** 窗口，小屏幕会按桌面可用区域缩小并居中，运行后仍可自由调整大小。界面采用更大的正文、按钮和状态字号。显式传入 `-screen-width`、`-screen-height` 或窗口模式参数时，以启动参数为准。
+桌面版普通启动默认使用 **2400×1440** 窗口，小屏幕会按桌面可用区域缩小并居中，运行后仍可自由调整大小。界面采用更大的正文、按钮和状态字号。显式传入 `-screen-width`、`-screen-height` 或窗口模式参数时，以启动参数为准。
 
 Windows 窗口和界面标题统一为 **X2 养老仿真工作台**。原生标题栏隐藏，界面右上角依次提供最小化、最大化/还原和关闭。拖动顶部标题区域可移动窗口，双击可最大化/还原，拖动边缘可调整大小。
 
@@ -30,7 +30,7 @@ Windows 窗口和界面标题统一为 **X2 养老仿真工作台**。原生标�
 
 ## 从 EXE 开始
 
-1. 从 [GitHub Releases](https://github.com/AgiBot-Community/Unity-Agent-Playground/releases) 下载同版本的便携 EXE 和校验文件。源码仓库不包含二进制文件。仅运行模拟器无需安装 Unity 或 Python。
+1. 从 [GitHub Releases](https://github.com/Cans518/Unity-Agent-Playground/releases) 下载同版本的便携 EXE 和校验文件。源码仓库不包含二进制文件。仅运行模拟器无需安装 Unity 或 Python。
 2. 若使用控制台启动按钮，将 EXE 保存到仓库本地 `exe/x2模拟器.exe`。在仓库根目录运行 `Get-FileHash -LiteralPath 'exe/x2模拟器.exe' -Algorithm SHA256`，与下载的校验文件比较；也可以在其他目录直接运行便携 EXE。
 3. 双击 EXE，等待工作台出现；查看连接状态，或在“操作控制”栏手动测试技能。
 4. 如需连接示例 Agent，在仓库根目录执行：
@@ -41,6 +41,22 @@ python example/x2_agent/demo.py
 ```
 
 出现 `state=online` 表示连接成功。demo 使用固定文字和随附音频，不调用云服务。真实对话请按 [Agent 指南](../../example/x2_agent/docs/zh-CN/README.md) 使用 `.env.example` 配置凭据，退出 demo 后运行 `python example/x2_agent/agent.py`。关闭窗口退出模拟器；Ctrl+C 停止 Agent。
+
+## 启动与运行画面
+
+便携 EXE 的启动窗口依次显示“准备资源”“校验文件”“打开工作台”。解压和校验显示当前步骤的实际进度；缓存有效时直接进入校验，缓存不完整时自动重新准备。等待工作台窗口出现期间仍可取消；关闭启动窗口或按 Esc 也会取消，并等待当前资源操作清理完成。
+
+![便携模拟器实际运行时的启动窗口，显示资源准备、文件校验和打开工作台三个步骤](../images/startup-window.png)
+
+进入工作台后，未接入客户端时显示“从这里开始”。点击“试试挥手”即可先体验机器人；语音对话需要另外配置并运行 Agent。客户端连接后，左侧自动切换为识别文字和回复区域。
+
+![Windows 实际运行的日间工作台，左侧首次使用引导、中间机器人与右侧操作控制](../images/workbench-day.png)
+
+标题栏的“日间 / 夜间”同时切换工作台配色和场景光照。
+
+![Windows 实际运行的夜间工作台，展示暗色界面与室内暖光](../images/workbench-night.png)
+
+以上均为当前源码构建在 Windows 上的真实窗口截图，未使用生成图替代运行画面。图片采集说明见[图片记录](../images/README.md)。
 
 ## 多视角观察
 

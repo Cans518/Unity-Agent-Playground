@@ -8,7 +8,7 @@ Au premier lancement, les ressources Unity sont extraites dans `%LOCALAPPDATA%\U
 
 ## Exécution
 
-Le lancement normal utilise une fenêtre de **1920×1080**, réduite et centrée dans la zone de travail disponible sur les petits écrans. La fenêtre reste redimensionnable, avec des textes, boutons et états plus grands. Les arguments explicites `-screen-width`, `-screen-height` ou de mode de fenêtre restent prioritaires.
+Le lancement normal utilise une fenêtre de **2400×1440**, réduite et centrée dans la zone de travail disponible sur les petits écrans. La fenêtre reste redimensionnable, avec des textes, boutons et états plus grands. Les arguments explicites `-screen-width`, `-screen-height` ou de mode de fenêtre restent prioritaires.
 
 Le titre Windows et celui de l’interface sont **X2 养老仿真工作台**. La barre de titre native est masquée ; les boutons de réduction, d’agrandissement/restauration et de fermeture sont intégrés en haut à droite. Faites glisser le titre pour déplacer la fenêtre, double-cliquez pour l’agrandir/restaurer, ou tirez un bord pour la redimensionner.
 
@@ -26,7 +26,7 @@ Gardez la fenêtre ouverte pendant les essais vocaux. Si sa réduction perturbe 
 
 ## Démarrer depuis l’EXE
 
-1. Téléchargez l’EXE portable et son empreinte de la même version depuis [GitHub Releases](https://github.com/AgiBot-Community/Unity-Agent-Playground/releases). Les binaires ne sont pas inclus dans le dépôt source. Unity et Python ne sont pas nécessaires pour le simulateur seul.
+1. Téléchargez l’EXE portable et son empreinte de la même version depuis [GitHub Releases](https://github.com/Cans518/Unity-Agent-Playground/releases). Les binaires ne sont pas inclus dans le dépôt source. Unity et Python ne sont pas nécessaires pour le simulateur seul.
 2. Pour le lanceur de la console, placez l’EXE dans `exe/x2模拟器.exe`. À la racine du dépôt, `Get-FileHash -LiteralPath 'exe/x2模拟器.exe' -Algorithm SHA256` permet de le comparer avec l’empreinte téléchargée. L’EXE peut aussi être lancé depuis un autre dossier.
 3. Ouvrez l’EXE, attendez le panneau de travail, puis consultez l’état ou testez les actions dans le panneau de commandes.
 4. Pour connecter l’agent d’exemple, exécutez depuis la racine du dépôt :
@@ -37,6 +37,22 @@ python example/x2_agent/demo.py
 ```
 
 `state=online` confirme la connexion. La démo utilise du texte fixe et les fichiers audio fournis, sans service cloud. Pour les conversations réelles, configurez les clés à partir de `.env.example` selon le [guide Agent](../../example/x2_agent/docs/fr/README.md), arrêtez la démo puis lancez `python example/x2_agent/agent.py`. Fermez la fenêtre pour arrêter le simulateur ; Ctrl+C arrête l’agent.
+
+## Captures du démarrage et de l’exécution
+
+La fenêtre portable affiche la préparation des ressources, la vérification des fichiers et l’ouverture du panneau. La progression correspond à l’étape d’extraction ou de vérification en cours. Un cache valide évite l’extraction ; les ressources endommagées sont automatiquement préparées à nouveau. « 取消启动 », Esc ou le bouton de fermeture annulent le démarrage ; le lanceur termine le nettoyage avant de se fermer.
+
+![Fenêtre réelle du simulateur portable montrant préparation, vérification et ouverture du panneau](../images/startup-window.png)
+
+Sans client connecté, le panneau gauche affiche « 从这里开始 » (commencer ici). « 试试挥手 » essaie un salut sans Agent ; le dialogue vocal nécessite un Agent configuré séparément. Après la connexion, le panneau affiche les transcriptions et réponses.
+
+![Panneau réel sous Windows en mode jour avec guide de démarrage, robot et commandes](../images/workbench-day.png)
+
+« 日间 / 夜间 » dans la barre de titre change simultanément les couleurs de l’interface et l’éclairage de la scène.
+
+![Panneau réel sous Windows en mode nuit avec interface sombre et éclairage intérieur chaud](../images/workbench-night.png)
+
+Ces images sont des captures de fenêtres non retouchées d’une compilation Windows du code actuel, et non des maquettes générées. L’interface est en chinois. Consultez le [registre des images](../images/README.md) pour les détails.
 
 ## Points de vue
 

@@ -16,7 +16,7 @@
   Un environnement de simulation Unity pour le robot humanoïde X2, avec une passerelle WebSocket, des actions robotiques, un agent vocal Python et une console graphique.
 </p>
 
-<p align="center"><a href="https://unity.com/releases/editor/archive"><img src="https://img.shields.io/badge/Unity-2022.3-222222?style=flat-square&amp;logo=unity&amp;logoColor=white" alt="Unity 2022.3"></a> <a href="https://learn.microsoft.com/dotnet/csharp/"><img src="https://img.shields.io/badge/C%23-512BD4?style=flat-square&amp;logo=dotnet&amp;logoColor=white" alt="C#"></a> <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python 3.10+"></a> <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square" alt="Apache License 2.0"></a> <a href="https://github.com/AgiBot-Community"><img src="https://img.shields.io/badge/Community-AgiBot-181717?style=flat-square&amp;logo=github&amp;logoColor=white" alt="AgiBot Community"></a> <a href="https://github.com/AgiBot-Community/Unity-Agent-Playground/issues"><img src="https://img.shields.io/badge/Feedback-GitHub_Issues-238636?style=flat-square&amp;logo=github&amp;logoColor=white" alt="GitHub Issues"></a></p>
+<p align="center"><a href="https://unity.com/releases/editor/archive"><img src="https://img.shields.io/badge/Unity-2022.3-222222?style=flat-square&amp;logo=unity&amp;logoColor=white" alt="Unity 2022.3"></a> <a href="https://learn.microsoft.com/dotnet/csharp/"><img src="https://img.shields.io/badge/C%23-512BD4?style=flat-square&amp;logo=dotnet&amp;logoColor=white" alt="C#"></a> <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&amp;logo=python&amp;logoColor=white" alt="Python 3.10+"></a> <a href="../../LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue?style=flat-square" alt="Apache License 2.0"></a> <a href="https://github.com/AgiBot-Community"><img src="https://img.shields.io/badge/Community-AgiBot-181717?style=flat-square&amp;logo=github&amp;logoColor=white" alt="AgiBot Community"></a> <a href="https://github.com/Cans518/Unity-Agent-Playground/issues"><img src="https://img.shields.io/badge/Feedback-GitHub_Issues-238636?style=flat-square&amp;logo=github&amp;logoColor=white" alt="GitHub Issues"></a></p>
 
 [Démarrage rapide](#démarrage-rapide) · [Configuration et actions](#configuration-et-actions) · [Commandes et débogage](#commandes-et-débogage) · [Dépannage](#dépannage) · [Développement et compilation](#développement-et-compilation) · [Documentation](#documentation)
 
@@ -28,6 +28,10 @@ Unity capture le microphone, affiche le robot et exécute les actions. L’agent
 - **Dialogue vocal :** reconnaissance, réponses et synthèse en flux ; une démo hors ligne vérifie la connexion et la lecture audio.
 - **Gestion et débogage :** commandes manuelles, priorités des sessions, surveillance et export des journaux dans la console.
 - **Sources et compilation :** projet Unity, exemples Python autonomes et outil d’empaquetage Windows.
+
+![Capture réelle du panneau X2 en mode jour, avec guide de démarrage, scène du robot et commandes](../images/workbench-day.png)
+
+Capture de l’application Windows en cours d’exécution. Consultez les [captures du démarrage et des modes jour/nuit](simulator.md#captures-du-démarrage-et-de-lexécution). L’interface actuelle est en chinois.
 
 ```mermaid
 flowchart LR
@@ -61,7 +65,7 @@ Le simulateur, l’agent et la console sont des processus distincts. Le simulate
 Téléchargez directement l’EXE si vous utilisez uniquement le simulateur portable. Pour les exemples Python, la console ou le projet Unity, clonez le dépôt ou téléchargez et décompressez son archive ZIP :
 
 ```powershell
-git clone https://github.com/AgiBot-Community/Unity-Agent-Playground.git
+git clone https://github.com/Cans518/Unity-Agent-Playground.git
 cd Unity-Agent-Playground
 ```
 
@@ -71,15 +75,15 @@ Les commandes suivantes utilisent Windows PowerShell depuis la racine du dépôt
 
 **Option A : version Windows portable**
 
-1. Téléchargez `x2-simulator-windows-x64.exe` et le fichier `.sha256` correspondant depuis [GitHub Releases](https://github.com/AgiBot-Community/Unity-Agent-Playground/releases).
+1. Téléchargez `x2-simulator-windows-x64.exe` et le fichier `.sha256` correspondant depuis [GitHub Releases](https://github.com/Cans518/Unity-Agent-Playground/releases).
 2. Ouvrez PowerShell dans le dossier de téléchargement et comparez l’empreinte calculée avec le fichier `.sha256` :
 
    ```powershell
    Get-FileHash -LiteralPath '.\x2-simulator-windows-x64.exe' -Algorithm SHA256
    ```
 
-3. Lancez l’EXE et attendez la fenêtre du robot. Le premier lancement extrait les ressources dans `%LOCALAPPDATA%\UnityPortable` ; les suivants réutilisent le cache.
-4. Le panneau de débogage reste visible ; testez les actions dans le panneau de commandes. Ces boutons ne nécessitent ni Python ni clés cloud.
+3. Lancez l’EXE. La fenêtre de démarrage affiche la préparation des ressources, la vérification des fichiers et l’ouverture du panneau. Le premier lancement extrait dans `%LOCALAPPDATA%\UnityPortable` ; les suivants réutilisent et vérifient le cache. « 取消启动 » annule le démarrage.
+4. La carte « 从这里开始 » à gauche propose « 试试挥手 » (essayer un salut). Le panneau de commandes permet aussi de tester les actions sans Python ni clés cloud. La connexion d’un Agent remplace automatiquement ce guide par les transcriptions vocales.
 
 **Option B : sources Unity**
 
@@ -251,7 +255,7 @@ L’outil produit aussi un fichier `.sha256`. Publiez l’EXE et son empreinte d
 
 ## Contribuer
 
-Signalez les problèmes dans [GitHub Issues](https://github.com/AgiBot-Community/Unity-Agent-Playground/issues), avec l’environnement, les étapes de reproduction et les journaux utiles. Les modifications du code, de la documentation et des traductions se proposent par pull request ; consultez le [guide de contribution](CONTRIBUTING.md).
+Signalez les problèmes dans [GitHub Issues](https://github.com/Cans518/Unity-Agent-Playground/issues), avec l’environnement, les étapes de reproduction et les journaux utiles. Les modifications du code, de la documentation et des traductions se proposent par pull request ; consultez le [guide de contribution](CONTRIBUTING.md).
 
 Le [guide de développement](development.md) décrit les modules, tests Python, vérifications Unity et publications. Tous les guides figurent dans l’[index documentaire](../README.md).
 

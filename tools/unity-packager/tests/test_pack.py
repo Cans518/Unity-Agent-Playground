@@ -1,10 +1,13 @@
 import importlib.util
+import ctypes
+from ctypes import wintypes
 import os
 from pathlib import Path
 import random
 import subprocess
 import struct
 import tempfile
+import time
 import unittest
 
 
@@ -119,6 +122,95 @@ class PackagerTests(unittest.TestCase):
             self.assertEqual(len(extracted), 1)
             self.assertEqual(extracted[0].read_bytes(), block)
         self.assertFalse(list(cache.glob("payload-*.tmp")))
+
+    def test_repairs_corrupted_completed_cache(self):
+        pack.build(self.source, Path("Robot.exe"), self.output)
+        cache = self.root / "repair-cache"
+        environment = dict(os.environ, UNITY_PORTABLE_CACHE=str(cache))
+        subprocess.run([str(self.output), "--portable-extract-only"],
+                       env=environment, check=True, timeout=30)
+        cached_data = next(cache.glob("*/Robot_Data/globalgamemanagers"))
+        cached_data.write_bytes(b"corrupted cache")
+        subprocess.run([str(self.output), "--portable-extract-only"],
+                       env=environment, check=True, timeout=30)
+        self.assertEqual(cached_data.read_bytes(), b"unity data")
+        self.assertFalse(list(cache.glob("s-*")))
+        self.assertFalse(list(cache.glob("payload-*.tmp")))
+
+    def test_concurrent_extraction_uses_one_verified_cache(self):
+        pack.build(self.source, Path("Robot.exe"), self.output)
+        cache = self.root / "concurrent-cache"
+        environment = dict(os.environ, UNITY_PORTABLE_CACHE=str(cache))
+        first = subprocess.Popen([str(self.output), "--portable-extract-only"], env=environment)
+        second = subprocess.Popen([str(self.output), "--portable-extract-only"], env=environment)
+        try:
+            self.assertEqual(first.wait(timeout=30), 0)
+            self.assertEqual(second.wait(timeout=30), 0)
+        finally:
+            for process in (first, second):
+                if process.poll() is None:
+                    process.kill()
+                    process.wait(timeout=5)
+        self.assertEqual(len(list(cache.glob("*/.complete"))), 1)
+        self.assertEqual(next(cache.glob("*/Robot.exe")).read_bytes(), b"stub")
+        self.assertFalse(list(cache.glob("s-*")))
+        self.assertFalse(list(cache.glob("payload-*.tmp")))
+
+    def test_closing_startup_cancels_wait_for_another_extraction(self):
+        pack.build(self.source, Path("Robot.exe"), self.output)
+        cache = self.root / "cancel-cache"
+        environment = dict(os.environ, UNITY_PORTABLE_CACHE=str(cache))
+        subprocess.run([str(self.output), "--portable-extract-only"],
+                       env=environment, check=True, timeout=30)
+        version = next(cache.glob("*/.complete")).read_text()
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+        kernel.CreateMutexW.restype = wintypes.HANDLE
+        kernel.ReleaseMutex.argtypes = [wintypes.HANDLE]
+        kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+        mutex = kernel.CreateMutexW(None, True, "Local\\UnityPortable_" + version)
+        self.assertTrue(mutex)
+        process = None
+        try:
+            startup = subprocess.STARTUPINFO()
+            startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+            startup.wShowWindow = 0
+            process = subprocess.Popen([str(self.output)], env=environment, startupinfo=startup)
+            user = ctypes.WinDLL("user32", use_last_error=True)
+            callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+            user.EnumWindows.argtypes = [callback_type, wintypes.LPARAM]
+            user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+            user.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+            user.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+            windows = []
+
+            @callback_type
+            def collect(window, unused):
+                owner = wintypes.DWORD()
+                user.GetWindowThreadProcessId(window, ctypes.byref(owner))
+                if owner.value == process.pid:
+                    caption = ctypes.create_unicode_buffer(128)
+                    user.GetWindowTextW(window, caption, len(caption))
+                    if caption.value == "X2 Agent Playground":
+                        windows.append(window)
+                return True
+
+            deadline = time.monotonic() + 10
+            while not windows and time.monotonic() < deadline:
+                user.EnumWindows(collect, 0)
+                time.sleep(0.05)
+            self.assertTrue(windows, "The startup process did not create its window.")
+            for window in windows:
+                user.PostMessageW(window, 0x0010, 0, 0)
+            self.assertEqual(process.wait(timeout=5), 0)
+            self.assertEqual(len(list(cache.glob("*/.complete"))), 1)
+            self.assertFalse(list(cache.glob("s-*")))
+        finally:
+            if process is not None and process.poll() is None:
+                process.kill()
+                process.wait(timeout=5)
+            kernel.ReleaseMutex(mutex)
+            kernel.CloseHandle(mutex)
 
 
 if __name__ == "__main__":

@@ -6,36 +6,59 @@ using System.Reflection;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 
 internal static class PortableLauncher
 {
-    static string Hash(string path)
+    static string Hash(string path, CancellationToken cancellation)
     {
         using (var sha = SHA256.Create())
         using (var file = File.OpenRead(path))
-            return BitConverter.ToString(sha.ComputeHash(file)).Replace("-", "").ToLowerInvariant();
+        {
+            var buffer = new byte[65536];
+            int count;
+            while ((count = file.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                cancellation.ThrowIfCancellationRequested();
+                sha.TransformBlock(buffer, 0, count, buffer, 0);
+            }
+            sha.TransformFinalBlock(new byte[0], 0, 0);
+            return BitConverter.ToString(sha.Hash).Replace("-", "").ToLowerInvariant();
+        }
     }
 
-    static void Verify(string directory)
+    static void Report(IProgress<StartupProgress> progress, int stage, string detail, int percent = -1)
+    {
+        if (progress != null) progress.Report(new StartupProgress(stage, detail, percent));
+    }
+
+    static void Verify(string directory, IProgress<StartupProgress> progress, CancellationToken cancellation)
     {
         using (var reader = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("manifest")))
         {
+            var entries = reader.ReadToEnd().Split(new[] { '\n' }, StringSplitOptions.RemoveEmptyEntries);
+            int verified = 0;
             string line;
-            while ((line = reader.ReadLine()) != null)
+            foreach (string entry in entries)
             {
+                cancellation.ThrowIfCancellationRequested();
+                line = entry.TrimEnd('\r');
                 int tab = line.IndexOf('\t');
                 if (tab < 0) throw new IOException("Invalid package manifest");
                 string relative = line.Substring(tab + 1).Replace('/', Path.DirectorySeparatorChar);
                 string path = Path.GetFullPath(Path.Combine(directory, relative));
                 if (!path.StartsWith(directory + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
-                    || !File.Exists(path) || Hash(path) != line.Substring(0, tab))
+                    || !File.Exists(path) || Hash(path, cancellation) != line.Substring(0, tab))
                     throw new IOException("Package verification failed: " + relative);
+                verified++;
+                Report(progress, 1, "正在校验资源文件 " + verified + " / " + entries.Length,
+                       verified * 100 / entries.Length);
             }
         }
     }
 
-    static string Prepare()
+    static string Prepare(IProgress<StartupProgress> progress, CancellationToken cancellation)
     {
         string parent = Environment.GetEnvironmentVariable("UNITY_PORTABLE_CACHE");
         if (String.IsNullOrEmpty(parent))
@@ -49,12 +72,32 @@ internal static class PortableLauncher
             bool locked = false;
             try
             {
-                try { locked = mutex.WaitOne(TimeSpan.FromMinutes(10)); }
+                Report(progress, 0, "正在准备资源；首次启动需要解压，之后会复用缓存。");
+                try
+                {
+                    int result = WaitHandle.WaitAny(new WaitHandle[] { mutex, cancellation.WaitHandle },
+                                                    TimeSpan.FromMinutes(10));
+                    if (result == 1) cancellation.ThrowIfCancellationRequested();
+                    locked = result == 0;
+                }
                 catch (AbandonedMutexException) { locked = true; }
                 if (!locked) throw new IOException("Timed out waiting for another extraction");
+                cancellation.ThrowIfCancellationRequested();
                 if (File.Exists(Path.Combine(root, ".complete"))
                     && File.ReadAllText(Path.Combine(root, ".complete")) == BuildInfo.Version
-                    && File.Exists(Path.Combine(root, BuildInfo.Player))) return root;
+                    && File.Exists(Path.Combine(root, BuildInfo.Player)))
+                {
+                    Report(progress, 0, "资源缓存已就绪，无需再次解压。", 100);
+                    try
+                    {
+                        Verify(root, progress, cancellation);
+                        return root;
+                    }
+                    catch (IOException)
+                    {
+                        Report(progress, 0, "缓存不完整，正在重新准备资源。");
+                    }
+                }
                 string staging = Path.Combine(parent, "s-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(staging);
                 try
@@ -74,26 +117,42 @@ internal static class PortableLauncher
                                 throw new IOException("Truncated LZMA payload");
                             var decoder = new SevenZip.Compression.LZMA.Decoder();
                             decoder.SetDecoderProperties(properties);
-                            decoder.Code(stream, decoded, -1, BuildInfo.ArchiveSize, null);
+                            using (var tracked = new ExtractionStream(decoded, progress, cancellation))
+                                decoder.Code(stream, tracked, -1, BuildInfo.ArchiveSize, null);
                             if (decoded.Length != BuildInfo.ArchiveSize)
                                 throw new IOException("Invalid decompressed payload size");
                         }
                         decoded.Position = 0;
                         using (var zip = new ZipArchive(decoded, ZipArchiveMode.Read, true))
                         {
+                            int extracted = 0;
                             foreach (var entry in zip.Entries)
                             {
+                                cancellation.ThrowIfCancellationRequested();
                                 string path = Path.GetFullPath(Path.Combine(staging, entry.FullName.Replace('/', Path.DirectorySeparatorChar)));
                                 if (!path.StartsWith(staging + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
                                     throw new IOException("Unsafe archive entry: " + entry.FullName);
                                 if (entry.Name.Length == 0) continue;
                                 Directory.CreateDirectory(Path.GetDirectoryName(path));
                                 using (var input = entry.Open())
-                                using (var output = File.Create(path)) input.CopyTo(output);
+                                using (var output = File.Create(path))
+                                {
+                                    var buffer = new byte[65536];
+                                    int count;
+                                    while ((count = input.Read(buffer, 0, buffer.Length)) > 0)
+                                    {
+                                        cancellation.ThrowIfCancellationRequested();
+                                        output.Write(buffer, 0, count);
+                                    }
+                                }
+                                extracted++;
+                                Report(progress, 0, "正在展开场景文件 " + extracted + " / " + zip.Entries.Count,
+                                       extracted * 100 / zip.Entries.Count);
                             }
                         }
                     }
-                    Verify(staging);
+                    Verify(staging, progress, cancellation);
+                    cancellation.ThrowIfCancellationRequested();
                     File.WriteAllText(Path.Combine(staging, ".complete"), BuildInfo.Version);
                     if (Directory.Exists(root))
                         Directory.Move(root, Path.Combine(parent, "old-" + Guid.NewGuid().ToString("N")));
@@ -104,6 +163,39 @@ internal static class PortableLauncher
             }
             finally { if (locked) mutex.ReleaseMutex(); }
         }
+    }
+
+    // The bundled decoder does not invoke ICodeProgress; observe its output writes instead.
+    sealed class ExtractionStream : Stream
+    {
+        readonly Stream _output;
+        readonly IProgress<StartupProgress> _progress;
+        readonly CancellationToken _cancellation;
+        readonly Stopwatch _updates = Stopwatch.StartNew();
+
+        internal ExtractionStream(Stream output, IProgress<StartupProgress> progress, CancellationToken cancellation)
+        { _output = output; _progress = progress; _cancellation = cancellation; }
+
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            _cancellation.ThrowIfCancellationRequested();
+            _output.Write(buffer, offset, count);
+            if (_updates.ElapsedMilliseconds < 100) return;
+            _updates.Restart();
+            int percent = (int)(_output.Position * 100 / BuildInfo.ArchiveSize);
+            Report(_progress, 0, "正在解压场景资源 " + (_output.Position / 1048576) + " / " +
+                   (BuildInfo.ArchiveSize / 1048576) + " MB", percent);
+        }
+
+        public override void Flush() { _output.Flush(); }
+        public override bool CanRead { get { return false; } }
+        public override bool CanSeek { get { return false; } }
+        public override bool CanWrite { get { return true; } }
+        public override long Length { get { return _output.Length; } }
+        public override long Position { get { return _output.Position; } set { throw new NotSupportedException(); } }
+        public override int Read(byte[] buffer, int offset, int count) { throw new NotSupportedException(); }
+        public override long Seek(long offset, SeekOrigin origin) { throw new NotSupportedException(); }
+        public override void SetLength(long value) { throw new NotSupportedException(); }
     }
 
     static string Quote(string value)
@@ -120,34 +212,92 @@ internal static class PortableLauncher
         return result.Append('\\', slashes * 2).Append('"').ToString();
     }
 
+    static void Launch(string[] args, IProgress<StartupProgress> progress, CancellationToken cancellation)
+    {
+        string root = Prepare(progress, cancellation);
+        cancellation.ThrowIfCancellationRequested();
+        Report(progress, 2, "正在打开机器人工作台，请稍候。");
+        var forwarded = new StringBuilder();
+        foreach (string arg in args) forwarded.Append(Quote(arg)).Append(' ');
+        var start = new ProcessStartInfo(Path.Combine(root, BuildInfo.Player), forwarded.ToString());
+        start.WorkingDirectory = root;
+        start.UseShellExecute = false;
+        using (var process = Process.Start(start))
+        {
+            if (Array.IndexOf(args, "-batchmode") >= 0 || Array.IndexOf(args, "-nographics") >= 0) return;
+            try
+            {
+                var waiting = Stopwatch.StartNew();
+                bool slowStartupReported = false;
+                while (true)
+                {
+                    cancellation.ThrowIfCancellationRequested();
+                    process.Refresh();
+                    if (process.HasExited)
+                        throw new IOException("模拟器在工作台出现前退出，退出码：" + process.ExitCode);
+                    if (process.MainWindowHandle != IntPtr.Zero) return;
+                    if (!slowStartupReported && waiting.Elapsed.TotalSeconds >= 30)
+                    {
+                        Report(progress, 2, "窗口打开较慢，仍在等待；你可以取消后重试。");
+                        slowStartupReported = true;
+                    }
+                    cancellation.WaitHandle.WaitOne(200);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                if (!process.HasExited)
+                {
+                    process.CloseMainWindow();
+                    if (!process.WaitForExit(3000)) process.Kill();
+                }
+                throw;
+            }
+        }
+    }
+
     [STAThread]
     static void Main(string[] args)
     {
         Application.EnableVisualStyles();
-        try
+        if (Array.IndexOf(args, "--portable-extract-only") >= 0)
         {
-            string root = Prepare();
-            if (Array.IndexOf(args, "--portable-extract-only") >= 0) return;
-            var forwarded = new StringBuilder();
-            foreach (string arg in args) forwarded.Append(Quote(arg)).Append(' ');
-            var start = new ProcessStartInfo(Path.Combine(root, BuildInfo.Player), forwarded.ToString());
-            start.WorkingDirectory = root;
-            start.UseShellExecute = false;
-            using (var process = Process.Start(start))
+            try { Prepare(null, CancellationToken.None); }
+            catch (Exception error)
             {
-                for (int attempt = 0; attempt < 100; attempt++)
-                {
-                    process.Refresh();
-                    if (process.HasExited) break;
-                    if (process.MainWindowHandle != IntPtr.Zero) break;
-                    Thread.Sleep(200);
-                }
+                MessageBox.Show(error.Message, BuildInfo.Title, MessageBoxButtons.OK, MessageBoxIcon.Error);
+                Environment.ExitCode = 1;
             }
+            return;
         }
-        catch (Exception error)
+        if (Array.IndexOf(args, "-batchmode") >= 0 || Array.IndexOf(args, "-nographics") >= 0)
         {
-            MessageBox.Show(error.Message, BuildInfo.Title, MessageBoxButtons.OK, MessageBoxIcon.Error);
-            Environment.ExitCode = 1;
+            try { Launch(args, null, CancellationToken.None); }
+            catch (Exception error)
+            {
+                Console.Error.WriteLine(error.Message);
+                Environment.ExitCode = 1;
+            }
+            return;
+        }
+        using (var window = new StartupWindow())
+        {
+            window.Shown += async delegate
+            {
+                var progress = new Progress<StartupProgress>(window.UpdateProgress);
+                try
+                {
+                    await Task.Run(() => Launch(args, progress, window.Cancellation));
+                    window.Complete();
+                }
+                catch (OperationCanceledException) { window.Complete(); }
+                catch (Exception error)
+                {
+                    Environment.ExitCode = 1;
+                    window.ShowFailure(error.Message);
+                }
+            };
+            Application.Run(window);
         }
     }
 }

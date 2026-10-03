@@ -61,6 +61,23 @@ closed. To prepare the cache without starting Unity, run the packaged EXE with
 `UNITY_PORTABLE_CACHE` can override the cache parent directory
 when an isolated cache is needed.
 
+## Startup window
+
+Normal launches display a responsive window for resource preparation, manifest
+verification and opening the Unity workbench. Progress is measured within each
+step; the window waits for the actual player window rather than closing after a
+fixed delay. A valid cache avoids extraction but is still verified; a damaged
+cache is rebuilt under the same extraction mutex.
+
+Cancel, Esc and closing the startup window cancel the launch. Incomplete staging
+and temporary payload files are cleaned up before the window closes. During a
+large decode block the window may briefly show that cancellation is pending.
+Errors stay visible in the startup window. `--portable-extract-only`,
+`-batchmode` and `-nographics` keep their non-interactive paths.
+
+See the [actual startup screenshot](../../docs/images/startup-window.png) and
+[simulator guide](../../docs/en/simulator.md#startup-and-running-screenshots).
+
 ## Release files
 
 Publish the EXE and its matching checksum as assets of the same GitHub

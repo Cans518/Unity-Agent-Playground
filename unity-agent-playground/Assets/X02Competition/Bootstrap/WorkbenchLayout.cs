@@ -11,6 +11,9 @@ namespace X02Competition.Bootstrap
         public readonly Rect MaximizeButton;
         public readonly Rect CloseButton;
         public readonly Rect ThemeSwitch;
+        public readonly Rect MusicButton;
+        public readonly Rect MusicPopup;
+        public readonly Rect MusicSlider;
         public readonly Rect Information;
         public readonly Rect Operations;
         public readonly Rect SceneWindow;
@@ -33,17 +36,21 @@ namespace X02Competition.Bootstrap
             MinimizeButton = new Rect(controlsLeft, buttonY, buttonWidth, buttonHeight);
             MaximizeButton = new Rect(controlsLeft + buttonWidth + buttonGap, buttonY, buttonWidth, buttonHeight);
             CloseButton = new Rect(header.xMax - padding - buttonWidth, buttonY, buttonWidth, buttonHeight);
-            float themeWidth = Mathf.Min(160f, header.width - padding * 2);
+            float musicWidth = Mathf.Min(96f, header.width * 0.28f);
+            float musicGap = Mathf.Min(12f, header.width * 0.02f);
+            float themeWidth = Mathf.Min(160f, header.width - padding * 2 - musicWidth - musicGap);
             if (compact)
             {
                 ThemeSwitch = new Rect(header.x + padding, header.yMax - padding - buttonHeight, themeWidth, buttonHeight);
+                MusicButton = new Rect(header.xMax - padding - musicWidth, ThemeSwitch.y, musicWidth, buttonHeight);
                 WindowTitle = new Rect(header.x + padding, buttonY, Mathf.Max(0, controlsLeft - header.x - padding * 2), buttonHeight);
             }
             else
             {
                 ThemeSwitch = new Rect(controlsLeft - 24 - themeWidth, buttonY, themeWidth, buttonHeight);
+                MusicButton = new Rect(ThemeSwitch.x - musicGap - musicWidth, buttonY, musicWidth, buttonHeight);
                 WindowTitle = new Rect(header.x + padding, header.y + padding,
-                    Mathf.Max(0, ThemeSwitch.x - header.x - padding - 16), header.height - padding * 2);
+                    Mathf.Max(0, MusicButton.x - header.x - padding - 16), header.height - padding * 2);
             }
             Information = information;
             Operations = operations;
@@ -53,6 +60,15 @@ namespace X02Competition.Bootstrap
             var footerHeight = Mathf.Min(36, scene.height * 0.14f);
             SceneView = new Rect(scene.x + inset, scene.y + titleHeight,
                 Mathf.Max(0.001f, scene.width - inset * 2), Mathf.Max(0.001f, scene.height - titleHeight - footerHeight));
+            float popupWidth = Mathf.Min(260f, scene.width);
+            float popupHeight = Mathf.Max(0.001f, Mathf.Min(60f, SceneView.yMin - header.yMax - 8f));
+            MusicPopup = new Rect(Mathf.Clamp(MusicButton.xMax - popupWidth, scene.xMin, scene.xMax - popupWidth),
+                header.yMax + 4, popupWidth, popupHeight);
+            float popupPadding = Mathf.Min(14f, popupWidth * 0.1f);
+            float sliderHeight = Mathf.Min(32f, popupHeight * 0.6f);
+            MusicSlider = new Rect(MusicPopup.x + popupPadding,
+                MusicPopup.yMax - sliderHeight - Mathf.Min(4f, popupHeight * 0.06f),
+                popupWidth - popupPadding * 2, sliderHeight);
             // IMGUI starts at the top left; Camera.rect starts at the bottom left.
             CameraViewport = new Rect(SceneView.x / width, (height - SceneView.yMax) / height,
                 SceneView.width / width, SceneView.height / height);

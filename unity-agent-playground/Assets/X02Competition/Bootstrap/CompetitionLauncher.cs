@@ -45,6 +45,9 @@ namespace X02Competition.Bootstrap
         public bool ShowDebugHud = true;
         [Header("工作台")]
         public Texture2D AppIcon;
+        [Header("背景音乐")]
+        [SerializeField] AudioClip _dayBackgroundMusic;
+        [SerializeField] AudioClip _nightBackgroundMusic;
 
         // 运行时组件（DebugHud 需要）
         [HideInInspector] public LinkskyGatewayServer Server;
@@ -59,6 +62,7 @@ namespace X02Competition.Bootstrap
         [HideInInspector] public SkillRouter Router;
         [HideInInspector] public RobotCameraRig Cameras;
         [HideInInspector] public DayNightController DayNight;
+        [HideInInspector] public BackgroundMusicController Music;
 
         const string RobotTag = "robot";
         System.Collections.Generic.Dictionary<string, object> _agentMeta;
@@ -110,6 +114,11 @@ namespace X02Competition.Bootstrap
             Pump = gameObject.AddComponent<MainThreadPump>();
             DayNight = gameObject.AddComponent<DayNightController>();
             DayNight.Initialize();
+            if (_dayBackgroundMusic != null && _nightBackgroundMusic != null)
+            {
+                Music = gameObject.AddComponent<BackgroundMusicController>();
+                Music.Initialize(DayNight, _dayBackgroundMusic, _nightBackgroundMusic);
+            }
             if (ShowDebugHud)
             {
                 Hud = gameObject.AddComponent<DebugHud>();

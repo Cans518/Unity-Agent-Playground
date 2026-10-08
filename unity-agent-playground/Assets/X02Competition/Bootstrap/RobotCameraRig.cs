@@ -186,7 +186,8 @@ namespace X02Competition.Bootstrap
             UpdateFraming(Time.unscaledDeltaTime);
         }
 
-        public bool IsPointerInScene(Vector2 position) => Ready && ActiveCamera.pixelRect.Contains(position);
+        public bool IsPointerInScene(Vector2 position) => Ready && ActiveCamera.pixelRect.Contains(position) &&
+            (_hud == null || !_hud.isActiveAndEnabled || !_hud.IsPointerOverMusic(position));
 
         void ApplyViewport()
         {

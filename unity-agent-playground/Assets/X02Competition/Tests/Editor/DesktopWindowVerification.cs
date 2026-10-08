@@ -29,7 +29,7 @@ public static class DesktopWindowVerification
             new Vector2Int(800, 600), new Vector2Int(480, 800), new Vector2Int(320, 240) })
         {
             var layout = WorkbenchLayout.Calculate(size.x, size.y);
-            var buttons = new[] { layout.ThemeSwitch, layout.MinimizeButton, layout.MaximizeButton, layout.CloseButton };
+            var buttons = new[] { layout.ThemeSwitch, layout.MusicButton, layout.MinimizeButton, layout.MaximizeButton, layout.CloseButton };
             foreach (var button in buttons)
                 if (button.width <= 0 || button.xMin < layout.Header.xMin || button.xMax > layout.Header.xMax ||
                     button.yMin < layout.Header.yMin || button.yMax > layout.Header.yMax ||

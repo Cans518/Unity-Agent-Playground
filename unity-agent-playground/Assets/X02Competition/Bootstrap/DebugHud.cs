@@ -39,6 +39,10 @@ namespace X02Competition.Bootstrap
         GUIStyle _windowButton, _windowClose, _windowTitle;
         GUIStyle _headerPanel, _headerSubtitle, _themeTrack, _themeChoice, _themeSelected;
         GUIStyle _themeLabel, _themeActiveLabel;
+        GUIStyle _musicSlider, _musicThumb, _musicButton, _musicLabel, _musicValue;
+        Texture2D _volumeIcon, _muteIcon;
+        bool _musicPopupVisible, _musicDragging;
+        float _musicHoverUntil;
         GUISkin _workbenchSkin;
         bool _styledNight;
         Texture2D _statusDot, _closeIcon;
@@ -62,7 +66,19 @@ namespace X02Competition.Bootstrap
 
         void OnEnable() { BindRuntime(); }
         void Start() { BindRuntime(); }
-        void OnDisable() { UnbindRuntime(); }
+        void OnDisable() { UnbindRuntime(); ResetMusicHover(); }
+        void OnApplicationFocus(bool focused)
+        {
+            if (focused) return;
+            ResetMusicHover();
+            Launcher?.Music?.CommitPreferences();
+        }
+
+        void ResetMusicHover()
+        {
+            _musicDragging = _musicPopupVisible = false;
+            _musicHoverUntil = 0f;
+        }
 
         void BindRuntime()
         {
@@ -256,9 +272,11 @@ namespace X02Competition.Bootstrap
                 var width = Screen.width / scale;
                 var height = Screen.height / scale;
                 var layout = WorkbenchLayout.Calculate(width, height);
+                UpdateMusicHover(layout);
                 DrawWorkspace(layout, width, height);
                 DrawInformation(layout.Information);
                 DrawOperations(layout.Operations);
+                DrawMusicControl(layout);
             }
             finally
             {
@@ -316,7 +334,7 @@ namespace X02Competition.Bootstrap
             DrawThemeSwitch(layout.ThemeSwitch);
             if (layout.ThemeSwitch.y > layout.MinimizeButton.y && layout.Header.width >= 420)
                 GUI.Label(new Rect(layout.ThemeSwitch.xMax + 14, layout.ThemeSwitch.y,
-                    layout.Header.xMax - layout.ThemeSwitch.xMax - 24, layout.ThemeSwitch.height),
+                    Mathf.Max(0, layout.MusicButton.x - layout.ThemeSwitch.xMax - 22), layout.ThemeSwitch.height),
                     "界面与场景同步", _headerSubtitle);
             if (layout.ThemeSwitch.y == layout.MinimizeButton.y)
                 Fill(new Rect(layout.MinimizeButton.x - 12, layout.MinimizeButton.y + 7, 1,
@@ -361,6 +379,108 @@ namespace X02Competition.Bootstrap
                 GUI.Label(text, night ? "夜间" : "日间", IsNight == night ? _themeActiveLabel : _themeLabel);
             }
             GUI.enabled = previousEnabled;
+        }
+
+        void UpdateMusicHover(WorkbenchLayout layout)
+        {
+            var music = Launcher != null ? Launcher.Music : null;
+            var pointer = Event.current.mousePosition;
+            if (_musicDragging && GUIUtility.hotControl == 0) _musicDragging = false;
+            if (music == null) { _musicPopupVisible = false; return; }
+            if (layout.MusicButton.Contains(pointer) ||
+                (_musicPopupVisible && layout.MusicPopup.Contains(pointer)) || _musicDragging)
+                _musicHoverUntil = Time.realtimeSinceStartup + 0.3f;
+            _musicPopupVisible = Time.realtimeSinceStartup < _musicHoverUntil;
+        }
+
+        public bool IsPointerOverMusic(Vector2 screenPosition)
+        {
+            var layout = WorkbenchLayout.Calculate(Screen.width / UiScale, Screen.height / UiScale);
+            var pointer = new Vector2(screenPosition.x, Screen.height - screenPosition.y) / UiScale;
+            return _musicPopupVisible && layout.MusicPopup.Contains(pointer);
+        }
+
+        void DrawMusicControl(WorkbenchLayout layout)
+        {
+            var music = Launcher != null ? Launcher.Music : null;
+            var enabled = GUI.enabled;
+            GUI.enabled = enabled && music != null;
+            if (GUI.Button(layout.MusicButton, new GUIContent("",
+                music != null && music.IsMuted ? "播放背景音乐 · 悬停调节音量" : "静音背景音乐 · 悬停调节音量"), _musicButton))
+                music.ToggleMute();
+            var button = layout.MusicButton;
+            var iconSize = Mathf.Min(28f, button.height * 0.75f, button.width * 0.4f);
+            var icon = new Rect(button.x + (button.width >= 76 ? 10 : (button.width - iconSize) * 0.5f),
+                button.center.y - iconSize * 0.5f, iconSize, iconSize);
+            DrawMusicIcon(icon, music == null || music.IsMuted, GUI.enabled ? Ink : Muted);
+            if (button.width >= 76)
+                GUI.Label(new Rect(button.x + 42, button.y, button.width - 48, button.height), "音量", _musicLabel);
+            if (music != null && _musicPopupVisible)
+            {
+                var popup = layout.MusicPopup;
+                GUI.Box(popup, GUIContent.none, _card);
+                if (popup.height >= 52 && popup.width >= 160)
+                {
+                    GUI.Label(new Rect(popup.x + 14, popup.y + 4, popup.width - 78, 20),
+                        music.IsMuted ? "背景音乐 · 已静音" : "背景音乐", _musicLabel);
+                    GUI.Label(new Rect(popup.xMax - 66, popup.y + 4, 52, 20),
+                        Mathf.RoundToInt(music.Volume * 100f) + "%", _musicValue);
+                }
+                var slider = layout.MusicSlider;
+                var rawType = Event.current.rawType;
+                _musicSlider.fixedHeight = slider.height;
+                _musicThumb.fixedHeight = slider.height;
+                _musicThumb.fixedWidth = Mathf.Min(22f, slider.width * 0.2f);
+                var volume = GUI.HorizontalSlider(slider, music.Volume, 0f, 1f, _musicSlider, _musicThumb);
+                if (!Mathf.Approximately(volume, music.Volume)) music.SetVolume(volume);
+                DrawMusicSlider(slider, music.Volume);
+                if (rawType == EventType.MouseDown && slider.Contains(Event.current.mousePosition) &&
+                    GUIUtility.hotControl != 0) _musicDragging = true;
+                if (rawType == EventType.MouseUp && _musicDragging)
+                {
+                    _musicDragging = false;
+                    music.CommitPreferences();
+                }
+            }
+            GUI.enabled = enabled;
+        }
+
+        void DrawMusicSlider(Rect bounds, float volume)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            float diameter = Mathf.Min(22f, bounds.width * 0.2f, bounds.height);
+            float left = bounds.x + diameter * 0.5f;
+            float right = bounds.xMax - diameter * 0.5f;
+            float x = Mathf.Lerp(left, right, volume);
+            float thickness = Mathf.Min(8f, bounds.height);
+            var rail = new Rect(left, bounds.center.y - thickness * 0.5f, right - left, thickness);
+            Fill(rail, Palette.Border);
+            Fill(new Rect(rail.x, rail.y, Mathf.Max(0, x - left), rail.height), Accent);
+            DrawMusicDot(new Vector2(left, bounds.center.y), thickness, Accent);
+            DrawMusicDot(new Vector2(right, bounds.center.y), thickness, volume == 1f ? Accent : Palette.Border);
+            if (_musicDragging || bounds.Contains(Event.current.mousePosition))
+                DrawMusicDot(new Vector2(x, bounds.center.y), diameter + 6, Palette.Selected);
+            DrawMusicDot(new Vector2(x, bounds.center.y), diameter, Accent);
+            DrawMusicDot(new Vector2(x, bounds.center.y), diameter * 0.55f, Palette.Surface);
+        }
+
+        void DrawMusicDot(Vector2 centre, float diameter, Color color)
+        {
+            var old = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(new Rect(centre.x - diameter * 0.5f, centre.y - diameter * 0.5f,
+                diameter, diameter), _statusDot);
+            GUI.color = old;
+        }
+
+        void DrawMusicIcon(Rect bounds, bool muted, Color color)
+        {
+            var icon = muted ? _muteIcon : _volumeIcon;
+            if (icon == null) return;
+            var old = GUI.color;
+            GUI.color = color;
+            GUI.DrawTexture(bounds, icon, ScaleMode.ScaleToFit, true);
+            GUI.color = old;
         }
 
         void DrawModeIcon(Rect rect, bool night, Color color, Color background)
@@ -758,6 +878,16 @@ namespace X02Competition.Bootstrap
             _themeLabel.clipping = TextClipping.Clip;
             _themeActiveLabel = new GUIStyle(_themeLabel) { fontStyle = FontStyle.Bold };
             _themeActiveLabel.normal.textColor = Accent;
+            _musicButton = new GUIStyle(_windowButton);
+            _musicButton.normal.background = Surface(palette.Button);
+            _musicLabel = new GUIStyle(_themeActiveLabel);
+            _musicLabel.normal.textColor = Ink;
+            _musicValue = new GUIStyle(_musicLabel) { alignment = TextAnchor.MiddleRight };
+            // Native slider keeps mouse capture; the painter supplies the visible rail and thumb.
+            _musicSlider = new GUIStyle { fixedHeight = 32 };
+            _musicThumb = new GUIStyle { fixedWidth = 22, fixedHeight = 32 };
+            if (_volumeIcon == null) _volumeIcon = Resources.Load<Texture2D>("Workbench/volume-2");
+            if (_muteIcon == null) _muteIcon = Resources.Load<Texture2D>("Workbench/volume-x");
             _statusValue = TextStyle(18, Ink, FontStyle.Bold);
             _statusValue.padding = new RectOffset(2, 2, 0, 0);
             _statusValue.wordWrap = false;

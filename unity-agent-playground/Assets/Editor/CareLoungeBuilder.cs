@@ -15,6 +15,7 @@ internal static class CareLoungeBuilder
     const float ChairHeight = 1.00f;
     const float SofaHeight = 0.95f;
     const float TableHeight = 0.44f;
+    const float PanelCollisionThickness = 0.08f;
     static Mesh _roundedBlock, _wall;
     static Material _plaster, _sage, _wood, _linen, _cream, _leaf, _leafLight, _brass, _soil;
 
@@ -60,6 +61,26 @@ internal static class CareLoungeBuilder
         EditorSceneManager.SaveScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
         AssetDatabase.SaveAssets();
         Debug.Log("CARE_LOUNGE_CREATED: static furnishings, clear central floor and unchanged ground height.");
+    }
+
+    [MenuItem("X2/Scene/Update Care Lounge Collisions")]
+    public static void UpdateCollisions()
+    {
+        var path = Folder + "/CareLounge.prefab";
+        var root = PrefabUtility.LoadPrefabContents(path);
+        try
+        {
+            var meshes = root.GetComponentsInChildren<MeshFilter>(true);
+            foreach (var mesh in meshes)
+                AddCollisionBox(mesh.gameObject, mesh.sharedMesh);
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+            AssetDatabase.SaveAssets();
+            Debug.Log("CARE_LOUNGE_COLLISIONS_UPDATED: " + meshes.Length + " static collision boxes.");
+        }
+        finally
+        {
+            PrefabUtility.UnloadPrefabContents(root);
+        }
     }
 
     static void BuildRoom(Transform root)
@@ -293,8 +314,7 @@ internal static class CareLoungeBuilder
         go.transform.localPosition = position;
         go.transform.localScale = size;
         go.GetComponent<Renderer>().sharedMaterial = material;
-        // Furniture stays outside the original activity area and is visual scenery.
-        Object.DestroyImmediate(go.GetComponent<Collider>());
+        AddCollisionBox(go, go.GetComponent<MeshFilter>().sharedMesh);
         return go.transform;
     }
 
@@ -304,7 +324,24 @@ internal static class CareLoungeBuilder
         t.localScale = size;
         t.gameObject.AddComponent<MeshFilter>().sharedMesh = mesh;
         t.gameObject.AddComponent<MeshRenderer>().sharedMaterial = material;
+        AddCollisionBox(t.gameObject, mesh);
         return t;
+    }
+
+    static void AddCollisionBox(GameObject go, Mesh mesh)
+    {
+        var collider = go.GetComponent<Collider>();
+        var box = collider as BoxCollider;
+        if (collider != null && box == null) Object.DestroyImmediate(collider);
+        if (box == null) box = go.AddComponent<BoxCollider>();
+        var bounds = mesh.bounds;
+        var size = bounds.size;
+        // One-sided visual panels still need a solid volume for contacts from either side.
+        if (size.z == 0) size.z = PanelCollisionThickness;
+        box.center = bounds.center;
+        box.size = size;
+        box.enabled = true;
+        box.isTrigger = false;
     }
 
     static Material Material(string name, Color color, float metallic = 0)

@@ -6398,6 +6398,9 @@ MonoBehaviour:
   AutoBeginInput: 1
   ShowDebugHud: 1
   AppIcon: {fileID: 2800000, guid: a8b24565056242a482ff538252124f73, type: 3}
+  _dayBackgroundMusic: {fileID: 8300000, guid: bb27641103b47ca4ea2c4586b8f34368, type: 3}
+  _nightBackgroundMusic: {fileID: 8300000, guid: 450e1a9bc67617e4ba21e0ef0b2bf5cc,
+    type: 3}
   Runtime: {fileID: 0}
   Pump: {fileID: 0}
   MicSource: {fileID: 0}
@@ -6408,6 +6411,8 @@ MonoBehaviour:
   Loco: {fileID: 0}
   Router: {fileID: 0}
   Cameras: {fileID: 0}
+  DayNight: {fileID: 0}
+  Music: {fileID: 0}
 --- !u!4 &497850828
 Transform:
   m_ObjectHideFlags: 0

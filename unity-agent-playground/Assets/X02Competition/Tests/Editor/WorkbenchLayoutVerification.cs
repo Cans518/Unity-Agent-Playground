@@ -20,6 +20,17 @@ public static class WorkbenchLayoutVerification
             var layout = WorkbenchLayout.Calculate(width, height);
             var screen = new Rect(0, 0, width, height);
             RequireInside(layout.Header, screen);
+            RequireInside(layout.MusicButton, layout.Header);
+            RequireInside(layout.MusicPopup, screen);
+            RequireInside(layout.MusicSlider, layout.MusicPopup);
+            if (width >= 760 && layout.MusicButton.width < 90)
+                throw new Exception("Audio button must fit a visible icon and label.");
+            if (width >= 960 && height >= 500 &&
+                (layout.MusicSlider.height < 28 || layout.MusicSlider.width < 190))
+                throw new Exception("Volume slider has an insufficient click/drag area.");
+            if (layout.MusicPopup.Overlaps(layout.SceneView) || layout.MusicPopup.Overlaps(layout.Information) ||
+                layout.MusicPopup.Overlaps(layout.Operations))
+                throw new Exception("Music popup must stay above the viewport and outside the side panels.");
             RequireInside(layout.Information, screen);
             RequireInside(layout.Operations, screen);
             RequireInside(layout.SceneWindow, screen);

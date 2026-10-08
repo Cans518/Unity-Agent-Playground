@@ -9,6 +9,7 @@ namespace X02Competition.Bootstrap
     {
         public const string PreferenceKey = "X2.Workbench.Night";
         public bool IsNight { get; private set; }
+        public event System.Action<bool> ModeChanged;
         public bool IsTransitioning => _initialized && !Mathf.Approximately(_blend, IsNight ? 1f : 0f);
         bool _initialized;
         float _blend;
@@ -134,6 +135,7 @@ namespace X02Competition.Bootstrap
             PlayerPrefs.SetInt(PreferenceKey, night ? 1 : 0);
             PlayerPrefs.Save();
             DesktopWindow.Instance?.SetNight(night);
+            ModeChanged?.Invoke(night);
             Debug.Log("[DayNight] mode=" + (night ? "night" : "day"));
         }
 
